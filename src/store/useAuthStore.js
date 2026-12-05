@@ -1,0 +1,147 @@
+import { create } from 'zustand';
+import { setUnauthorizedHandler } from '../services/apiClient';
+import { authService } from '../services/authService';
+import { storageService } from '../services/storageService';
+
+const stored = authService.getStoredSession();
+
+export const useAuthStore = create((set, get) => ({
+  user: stored.user,
+  token: stored.token,
+  isAuthenticated: Boolean(stored.token && stored.user),
+  isSubmitting: false,
+  isCheckingSession: Boolean(stored.token),
+  authError: null,
+  authModalOpen: false,
+  authModalMode: 'login', // 'login' | 'register'
+
+  openAuthModal: (mode = 'login') =>
+    set({ authModalOpen: true, authModalMode: mode, authError: null }),
+
+  closeAuthModal: () => set({ authModalOpen: false, authError: null }),
+
+  setAuthModalMode: (mode) => set({ authModalMode: mode, authError: null }),
+
+  clearAuthError: () => set({ authError: null }),
+
+  initSession: async () => {
+    const { token } = get();
+    if (!token) {
+      set({ isCheckingSession: false, isAuthenticated: false, user: null });
+      return false;
+    }
+    try {
+      const user = await authService.getMe();
+      set({ user, isAuthenticated: true, isCheckingSession: false });
+      return true;
+    } catch (err) {
+      // If token was rejected (401), clear session cleanly; if network offline, retain cached view
+      if (err?.status === 401) {
+        authService.clearSession();
+        set({
+          user: null,
+          token: null,
+          isAuthenticated: false,
+          isCheckingSession: false,
+        });
+      } else {
+        set({ isCheckingSession: false });
+      }
+      return false;
+    }
+  },
+
+  register: async ({ name, email, password, importGuestTasks = true }) => {
+    set({ isSubmitting: true, authError: null });
+    try {
+      const data = await authService.register({ name, email, password });
+
+      if (importGuestTasks) {
+        const localTasks = storageService.peekExistingLocalTasks();
+        if (localTasks.length > 0) {
+          try {
+            await storageService.bulkImportCloudTasks(localTasks);
+          } catch {
+            // Non-fatal if guest import fails; account creation still succeeded
+          }
+        }
+      }
+
+      set({
+        user: data.user,
+        token: data.token,
+        isAuthenticated: true,
+        isSubmitting: false,
+        authModalOpen: false,
+        authError: null,
+      });
+      return { ok: true, user: data.user };
+    } catch (err) {
+      set({
+        isSubmitting: false,
+        authError: err.message || 'Registration failed. Please try again.',
+      });
+      return { ok: false, error: err.message };
+    }
+  },
+
+  login: async ({ email, password, importGuestTasks = false }) => {
+    set({ isSubmitting: true, authError: null });
+    try {
+      const data = await authService.login({ email, password });
+
+      if (importGuestTasks) {
+        const localTasks = storageService.peekExistingLocalTasks();
+        if (localTasks.length > 0) {
+          try {
+            await storageService.bulkImportCloudTasks(localTasks);
+          } catch {
+            // Ignore non-fatal import issues
+          }
+        }
+      }
+
+      set({
+        user: data.user,
+        token: data.token,
+        isAuthenticated: true,
+        isSubmitting: false,
+        authModalOpen: false,
+        authError: null,
+      });
+      return { ok: true, user: data.user };
+    } catch (err) {
+      set({
+        isSubmitting: false,
+        authError: err.message || 'Sign in failed. Please check your credentials.',
+      });
+      return { ok: false, error: err.message };
+    }
+  },
+
+  logout: async () => {
+    await authService.logout();
+    set({
+      user: null,
+      token: null,
+      isAuthenticated: false,
+      authError: null,
+    });
+  },
+
+  handleSessionExpired: (message) => {
+    authService.clearSession();
+    set({
+      user: null,
+      token: null,
+      isAuthenticated: false,
+      authError: message || 'Session expired. Please sign in again.',
+      authModalOpen: true,
+      authModalMode: 'login',
+    });
+  },
+}));
+
+setUnauthorizedHandler((msg) => {
+  useAuthStore.getState().handleSessionExpired(msg);
+});

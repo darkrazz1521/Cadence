@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
+import { DayEndSummary } from './components/analytics/DayEndSummary';
+import { AuthModal } from './components/auth/AuthModal';
+import { FocusModeOverlay } from './components/focus/FocusModeOverlay';
+import { TopHeader } from './components/layout/TopHeader';
+import { DaySchedulePanel } from './components/schedule/DaySchedulePanel';
+import { HourlyTimelineView } from './components/schedule/HourlyTimelineView';
+import { TaskComposer } from './components/tasks/TaskComposer';
+import { TaskEditModal } from './components/tasks/TaskEditModal';
+import { TaskList } from './components/tasks/TaskList';
+import { useCountdownTimer } from './hooks/useCountdownTimer';
+import { useAuthStore } from './store/useAuthStore';
+import { useTaskStore } from './store/useTaskStore';
+
+export function App() {
+  const timerState = useCountdownTimer();
+  const [editingTask, setEditingTask] = useState(null);
+  const composerInputRef = useRef(null);
+
+  const activeView = useTaskStore((s) => s.activeView);
+  const setActiveView = useTaskStore((s) => s.setActiveView);
+  const isLoadingTasks = useTaskStore((s) => s.isLoadingTasks);
+  const syncError = useTaskStore((s) => s.syncError);
+  const clearSyncError = useTaskStore((s) => s.clearSyncError);
+  const loadTasksForDate = useTaskStore((s) => s.loadTasksForDate);
+  const setPrefilledSlot = useTaskStore((s) => s.setPrefilledSlot);
+
+  const authModalOpen = useAuthStore((s) => s.authModalOpen);
+  const initSession = useAuthStore((s) => s.initSession);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const authenticated = await initSession();
+      if (mounted && authenticated) {
+        await loadTasksForDate();
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [initSession, loadTasksForDate]);
+
+  const handleFocusComposer = () => {
+    setActiveView('workspace');
+    window.setTimeout(() => {
+      composerInputRef.current?.focus();
+      composerInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+  };
+
+  const handleScheduleAtSlot = (slot) => {
+    setPrefilledSlot(slot);
+    setActiveView('workspace');
+  };
+
+  return (
+    <div className="min-h-dvh flex flex-col">
+      <TopHeader timerState={timerState} />
+
+      {/* Full-Width Responsive Fluid Workspace */}
+      <main className="flex-1 w-full px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        {/* Cloud Sync Error / Retry Banner */}
+        {syncError && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <span>{syncError}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => loadTasksForDate()}
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <RefreshCw className="h-3 w-3" />
+                Retry
+              </button>
+              <button
+                type="button"
+                onClick={clearSyncError}
+                aria-label="Dismiss error"
+                className="rounded-lg p-1 text-rose-500 hover:bg-rose-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Loading State on Initial Cloud Fetch */}
+        {isLoadingTasks && (
+          <div className="mb-4 flex items-center gap-2 text-xs font-medium text-indigo-600">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            <span>Syncing schedule with cloud...</span>
+          </div>
+        )}
+
+        {activeView === 'workspace' && (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="min-w-0 space-y-6">
+              <TaskComposer inputRef={composerInputRef} />
+              <TaskList
+                onEditTask={(task) => setEditingTask(task)}
+                onFocusComposer={handleFocusComposer}
+              />
+            </div>
+
+            <div className="min-w-0 border-t border-slate-200/70 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+              <DaySchedulePanel onEditTask={(task) => setEditingTask(task)} />
+            </div>
+          </div>
+        )}
+
+        {activeView === 'timeline' && (
+          <HourlyTimelineView
+            onEditTask={(task) => setEditingTask(task)}
+            onScheduleAtSlot={handleScheduleAtSlot}
+          />
+        )}
+
+        {activeView === 'summary' && (
+          <DayEndSummary onEditTask={(task) => setEditingTask(task)} />
+        )}
+      </main>
+
+      {/* Edit & Reschedule Modal */}
+      <AnimatePresence>
+        {editingTask && (
+          <TaskEditModal
+            key={editingTask.id}
+            task={editingTask}
+            onClose={() => setEditingTask(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Auth Modal (Register / Login) */}
+      <AnimatePresence>{authModalOpen && <AuthModal />}</AnimatePresence>
+
+      {/* Distraction-Free Focus Mode Overlay */}
+      <AnimatePresence>
+        {timerState.activeSession?.isOverlayOpen && timerState.activeTask && (
+          <FocusModeOverlay timerState={timerState} />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export default App;

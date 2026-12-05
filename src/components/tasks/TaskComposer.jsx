@@ -1,0 +1,494 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  AlertTriangle,
+  CalendarClock,
+  ChevronDown,
+  Clock,
+  Plus,
+  Sparkles,
+  Tag,
+  X,
+} from 'lucide-react';
+import { CATEGORY_PRESETS, DURATION_PRESETS } from '../../constants/defaults';
+import { useTaskStore } from '../../store/useTaskStore';
+import {
+  combineDateAndTimeToIso,
+  findOverlappingTasks,
+  formatDuration,
+  formatTimeRange,
+  hhmmToMinutes,
+  minutesToHHMM,
+  suggestNextTimeSlot,
+  validateTimeWindow,
+} from '../../utils/timeUtils';
+
+export function TaskComposer({ inputRef }) {
+  const selectedDate = useTaskStore((s) => s.selectedDate);
+  const tasks = useTaskStore((s) => s.tasks);
+  const use12Hour = useTaskStore((s) => s.preferences.use12Hour);
+  const addTask = useTaskStore((s) => s.addTask);
+  const prefilledSlot = useTaskStore((s) => s.prefilledSlot);
+  const clearPrefilledSlot = useTaskStore((s) => s.clearPrefilledSlot);
+
+  const [isExpanded, setIsExpanded] = useState(() => Boolean(prefilledSlot));
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('Deep Work');
+  const [scheduleMode, setScheduleMode] = useState('window'); // 'window' | 'duration'
+  const [durationMinutes, setDurationMinutes] = useState(
+    () => prefilledSlot?.durationMinutes || 45
+  );
+  const [startHHMM, setStartHHMM] = useState(() => prefilledSlot?.startHHMM || '09:00');
+  const [endHHMM, setEndHHMM] = useState(() => prefilledSlot?.endHHMM || '09:45');
+  const [timeEditedManually, setTimeEditedManually] = useState(() => Boolean(prefilledSlot));
+
+  // Quick inline sub-task builder during task creation
+  const [draftSubtasks, setDraftSubtasks] = useState([]);
+  const [subtaskInput, setSubtaskInput] = useState('');
+
+  const dateTasks = useMemo(
+    () => tasks.filter((t) => t.dateKey === selectedDate),
+    [tasks, selectedDate]
+  );
+
+  useEffect(() => {
+    if (prefilledSlot) {
+      setScheduleMode('window');
+      setStartHHMM(prefilledSlot.startHHMM);
+      setEndHHMM(prefilledSlot.endHHMM);
+      setDurationMinutes(prefilledSlot.durationMinutes || 45);
+      setTimeEditedManually(true);
+      setIsExpanded(true);
+      clearPrefilledSlot();
+      window.setTimeout(() => {
+        inputRef?.current?.focus();
+      }, 60);
+    }
+  }, [prefilledSlot, clearPrefilledSlot, inputRef]);
+
+  useEffect(() => {
+    if (!timeEditedManually && !prefilledSlot) {
+      const suggested = suggestNextTimeSlot(selectedDate, durationMinutes, dateTasks);
+      setStartHHMM(suggested.startHHMM);
+      setEndHHMM(suggested.endHHMM);
+    }
+  }, [selectedDate, dateTasks.length, timeEditedManually, durationMinutes, prefilledSlot]);
+
+  const timeValidation = useMemo(() => {
+    if (scheduleMode !== 'window') return { valid: true, error: null };
+    return validateTimeWindow(startHHMM, endHHMM);
+  }, [scheduleMode, startHHMM, endHHMM]);
+
+  const candidateStartIso = useMemo(() => {
+    if (scheduleMode !== 'window' || !timeValidation.valid) return null;
+    return combineDateAndTimeToIso(selectedDate, startHHMM);
+  }, [scheduleMode, timeValidation.valid, selectedDate, startHHMM]);
+
+  const candidateEndIso = useMemo(() => {
+    if (scheduleMode !== 'window' || !timeValidation.valid) return null;
+    return combineDateAndTimeToIso(selectedDate, endHHMM);
+  }, [scheduleMode, timeValidation.valid, selectedDate, endHHMM]);
+
+  const overlappingTasks = useMemo(() => {
+    if (!candidateStartIso || !candidateEndIso) return [];
+    return findOverlappingTasks(candidateStartIso, candidateEndIso, dateTasks);
+  }, [candidateStartIso, candidateEndIso, dateTasks]);
+
+  const handleSelectDurationPreset = (mins) => {
+    setDurationMinutes(mins);
+    if (scheduleMode === 'window') {
+      const startMins = hhmmToMinutes(startHHMM);
+      if (startMins !== null) {
+        const nextEnd = Math.min(1439, startMins + mins);
+        setEndHHMM(minutesToHHMM(nextEnd));
+        setTimeEditedManually(true);
+      }
+    }
+  };
+
+  const handleStartChange = (val) => {
+    setStartHHMM(val);
+    setTimeEditedManually(true);
+    const startMins = hhmmToMinutes(val);
+    if (startMins !== null) {
+      const nextEnd = Math.min(1439, startMins + durationMinutes);
+      setEndHHMM(minutesToHHMM(nextEnd));
+    }
+  };
+
+  const handleEndChange = (val) => {
+    setEndHHMM(val);
+    setTimeEditedManually(true);
+    const s = hhmmToMinutes(startHHMM);
+    const e = hhmmToMinutes(val);
+    if (s !== null && e !== null && e > s) {
+      setDurationMinutes(e - s);
+    }
+  };
+
+  const handleAutoFitNextSlot = () => {
+    const suggested = suggestNextTimeSlot(selectedDate, durationMinutes, dateTasks);
+    setStartHHMM(suggested.startHHMM);
+    setEndHHMM(suggested.endHHMM);
+    setTimeEditedManually(true);
+  };
+
+  const handleAddDraftSubtask = () => {
+    const trimmed = subtaskInput.trim();
+    if (!trimmed) return;
+    setDraftSubtasks((prev) => [...prev, trimmed]);
+    setSubtaskInput('');
+  };
+
+  const handleSubmit = (e) => {
+    if (e && typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
+    if (scheduleMode === 'window' && !timeValidation.valid) return;
+
+    const finalSubtasks = subtaskInput.trim()
+      ? [...draftSubtasks, subtaskInput.trim()]
+      : draftSubtasks;
+
+    addTask({
+      title: cleanTitle,
+      description,
+      category,
+      dateKey: selectedDate,
+      scheduledStart: scheduleMode === 'window' ? candidateStartIso : null,
+      scheduledEnd: scheduleMode === 'window' ? candidateEndIso : null,
+      durationMinutes:
+        scheduleMode === 'window' && timeValidation.durationMinutes
+          ? timeValidation.durationMinutes
+          : durationMinutes,
+      subtasks: finalSubtasks,
+    });
+
+    // Reset form smoothly for quick sequential entry
+    setTitle('');
+    setDescription('');
+    setDraftSubtasks([]);
+    setSubtaskInput('');
+    setTimeEditedManually(false);
+    setIsExpanded(false);
+  };
+
+  return (
+    <section
+      aria-label="Create new time-blocked task"
+      className="rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-shadow focus-within:border-indigo-300 focus-within:shadow-md focus-within:shadow-indigo-500/5"
+    >
+      <div className="p-3 sm:p-4">
+        {/* Primary Quick Input Row */}
+        <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <Plus className="h-4.5 w-4.5" />
+            </div>
+            <input
+              ref={inputRef}
+              type="text"
+              value={title}
+              onFocus={() => setIsExpanded(true)}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSubmit();
+                }
+              }}
+              placeholder="Add a task or time block (e.g., DBMS Revision, API Integration)..."
+              className="w-full min-w-0 bg-transparent text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none sm:text-[15px]"
+            />
+          </div>
+
+          <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+            {/* Compact duration badge when collapsed */}
+            {!isExpanded && (
+              <div className="hidden items-center gap-1 md:flex">
+                {[30, 45, 60].map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => handleSelectDurationPreset(mins)}
+                    className={`rounded-lg px-2 py-1 text-xs font-medium transition ${
+                      durationMinutes === mins
+                        ? 'bg-indigo-50 text-indigo-700'
+                        : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              className="flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              aria-expanded={isExpanded}
+            >
+              <CalendarClock className="h-3.5 w-3.5 text-slate-500" />
+              <span>{isExpanded ? 'Less' : 'Schedule & Steps'}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                  isExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={!title.trim() || (scheduleMode === 'window' && !timeValidation.valid)}
+              className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none sm:text-sm"
+            >
+              <span>Add Block</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Expanded Options: Description, Category, Time-Block Picker, Inline Sub-tasks */}
+        <AnimatePresence initial={false}>
+          {isExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="mt-3.5 space-y-4 border-t border-slate-100 pt-3.5">
+                {/* Description & Category Row */}
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+                  <input
+                    type="text"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Optional notes, goal, or deliverables..."
+                    className="w-full rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-300 focus:bg-white focus:outline-none"
+                  />
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Tag className="mr-0.5 h-3.5 w-3.5 text-slate-400" />
+                    {CATEGORY_PRESETS.map((cat) => {
+                      const active = category === cat.label;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setCategory(cat.label)}
+                          className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                            active
+                              ? `${cat.pillBg} ${cat.pillText} ${cat.pillBorder} shadow-2xs`
+                              : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${cat.dot}`} />
+                          {cat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Time-Blocking Controls (FR-06, FR-07, FR-08) */}
+                <div className="rounded-xl border border-slate-200/70 bg-slate-50/60 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setScheduleMode('window')}
+                        className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
+                          scheduleMode === 'window'
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Start – End Time
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setScheduleMode('duration')}
+                        className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
+                          scheduleMode === 'duration'
+                            ? 'bg-indigo-600 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Fixed Duration Only
+                      </button>
+                    </div>
+
+                    {/* Quick Duration Presets */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-medium text-slate-500">Quick block:</span>
+                      {DURATION_PRESETS.map((mins) => (
+                        <button
+                          key={mins}
+                          type="button"
+                          onClick={() => handleSelectDurationPreset(mins)}
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                            durationMinutes === mins
+                              ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                              : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300'
+                          }`}
+                        >
+                          {formatDuration(mins)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {scheduleMode === 'window' ? (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                        <span>Start</span>
+                        <input
+                          type="time"
+                          value={startHHMM}
+                          onChange={(e) => handleStartChange(e.target.value)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
+                        />
+                      </label>
+
+                      <span className="text-slate-400">→</span>
+
+                      <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                        <span>End</span>
+                        <input
+                          type="time"
+                          value={endHHMM}
+                          onChange={(e) => handleEndChange(e.target.value)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
+                        />
+                      </label>
+
+                      {timeValidation.valid && candidateStartIso && candidateEndIso && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200/80">
+                          <Clock className="h-3.5 w-3.5 text-indigo-500" />
+                          <span>{formatTimeRange(candidateStartIso, candidateEndIso, use12Hour)}</span>
+                          <span className="text-slate-400">·</span>
+                          <span className="font-semibold text-indigo-600">
+                            {formatDuration(timeValidation.durationMinutes)}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                        <span>Custom minutes:</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={480}
+                          value={durationMinutes}
+                          onChange={(e) =>
+                            setDurationMinutes(Math.max(1, Math.min(480, Number(e.target.value) || 1)))
+                          }
+                          className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
+                        />
+                      </label>
+                      <span className="text-xs text-slate-500">
+                        Unscheduled flexible block ({formatDuration(durationMinutes)})
+                      </span>
+                    </div>
+                  )}
+
+                  {/* End > Start Validation Error (FR-08) */}
+                  {!timeValidation.valid && (
+                    <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      <span>{timeValidation.error}</span>
+                    </div>
+                  )}
+
+                  {/* Schedule Overlap Warning (FR-08) */}
+                  {timeValidation.valid && overlappingTasks.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-800">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                        <span>
+                          Overlaps with{' '}
+                          <strong>
+                            {overlappingTasks.map((t) => `"${t.title}"`).join(', ')}
+                          </strong>
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleAutoFitNextSlot}
+                        className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 border border-amber-300/80 transition hover:bg-amber-100"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Auto-fit next slot
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Inline Sub-task Builder */}
+                <div className="space-y-2">
+                  {draftSubtasks.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {draftSubtasks.map((sub, idx) => (
+                        <span
+                          key={`${sub}-${idx}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
+                        >
+                          <span className="text-slate-400">{idx + 1}.</span>
+                          <span>{sub}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraftSubtasks((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            aria-label="Remove planned sub-task"
+                            className="text-slate-400 hover:text-rose-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={subtaskInput}
+                      onChange={(e) => setSubtaskInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handleAddDraftSubtask();
+                        }
+                      }}
+                      placeholder="Optional: break into sub-tasks (type a step and press Enter)..."
+                      className="flex-1 rounded-xl border border-dashed border-slate-200 bg-transparent px-3 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-indigo-300 focus:outline-none sm:text-sm"
+                    />
+                    {subtaskInput.trim() && (
+                      <button
+                        type="button"
+                        onClick={handleAddDraftSubtask}
+                        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                      >
+                        + Step
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </section>
+  );
+}
