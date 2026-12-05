@@ -8,6 +8,7 @@ import { BrainDumpPanel } from './components/inbox/BrainDumpPanel';
 import { TopHeader } from './components/layout/TopHeader';
 import { DaySchedulePanel } from './components/schedule/DaySchedulePanel';
 import { HourlyTimelineView } from './components/schedule/HourlyTimelineView';
+import { RolloverBanner } from './components/tasks/RolloverBanner';
 import { TaskComposer } from './components/tasks/TaskComposer';
 import { TaskEditModal } from './components/tasks/TaskEditModal';
 import { TaskList } from './components/tasks/TaskList';
@@ -105,6 +106,7 @@ export function App() {
         {activeView === 'workspace' && (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_400px]">
             <div className="min-w-0 space-y-6">
+              <RolloverBanner />
               <TaskComposer inputRef={composerInputRef} />
               <TaskList
                 onEditTask={(task) => setEditingTask(task)}

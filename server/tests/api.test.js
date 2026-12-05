@@ -513,3 +513,124 @@ test('Phase 5: Routine Templates CRUD, idempotent apply, and ownership enforceme
   });
   assert.equal(deleteOk.status, 200);
 });
+
+test('Phase 6: Smart Rollover incompleteOnly query, move_to_date, send_to_inbox, and ownership checks', async () => {
+  const userARes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Rollover A', email: 'rolla@example.com', password: 'Password123!' },
+  });
+  const userBRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Rollover B', email: 'rollb@example.com', password: 'Password123!' },
+  });
+  const tokenA = userARes.data.token;
+  const tokenB = userBRes.data.token;
+
+  // Recurring rule from 2 days ago (must NOT materialize when incompleteOnly=true queries yesterday)
+  await api('/api/tasks', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      title: 'Earlier Daily Habit',
+      dateKey: '2026-12-03',
+      durationMinutes: 20,
+      recurrence: 'daily',
+    },
+  });
+
+  // Yesterday's completed task (must be excluded by incompleteOnly=true)
+  await api('/api/tasks', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      title: 'Yesterday Done',
+      dateKey: '2026-12-04',
+      status: 'completed',
+      durationMinutes: 30,
+    },
+  });
+
+  // Yesterday's two unfinished tasks
+  const unf1 = await api('/api/tasks', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      title: 'Finish OS Assignment',
+      dateKey: '2026-12-04',
+      scheduledStart: '2026-12-04T16:00:00.000Z',
+      scheduledEnd: '2026-12-04T17:00:00.000Z',
+      durationMinutes: 60,
+      status: 'in_progress',
+      subtasks: [{ id: 's_1', title: 'Write tests', isCompleted: false }],
+    },
+  });
+  const unf2 = await api('/api/tasks', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      title: 'Clean Up Repo Docs',
+      dateKey: '2026-12-04',
+      durationMinutes: 25,
+      status: 'pending',
+    },
+  });
+
+  const id1 = unf1.data.task.id;
+  const id2 = unf2.data.task.id;
+
+  // Query yesterday incompleteOnly=true
+  const yestIncomplete = await api('/api/tasks?date=2026-12-04&incompleteOnly=true', {
+    token: tokenA,
+  });
+  assert.equal(yestIncomplete.status, 200);
+  assert.equal(yestIncomplete.data.tasks.length, 2);
+  const titles = yestIncomplete.data.tasks.map((t) => t.title).sort();
+  assert.deepEqual(titles, ['Clean Up Repo Docs', 'Finish OS Assignment']);
+
+  // Move task 1 to Today (2026-12-05) -> clears old clock slot, keeps duration & subtasks
+  const moveRes = await api('/api/tasks/rollover', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      taskIds: [id1],
+      targetDateKey: '2026-12-05',
+      action: 'move_to_date',
+    },
+  });
+  assert.equal(moveRes.status, 200);
+  assert.equal(moveRes.data.updatedTasks[0].dateKey, '2026-12-05');
+  assert.equal(moveRes.data.updatedTasks[0].scheduledStart, null);
+  assert.equal(moveRes.data.updatedTasks[0].durationMinutes, 60);
+  assert.equal(moveRes.data.updatedTasks[0].subtasks.length, 1);
+
+  // Send task 2 to Brain Dump Inbox
+  const inboxRes = await api('/api/tasks/rollover', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      taskIds: [id2],
+      action: 'send_to_inbox',
+    },
+  });
+  assert.equal(inboxRes.status, 200);
+  assert.equal(inboxRes.data.updatedTasks[0].isInbox, true);
+  assert.equal(inboxRes.data.updatedTasks[0].dateKey, null);
+
+  // Confirm yesterday incompleteOnly is now empty
+  const yestAfter = await api('/api/tasks?date=2026-12-04&incompleteOnly=true', {
+    token: tokenA,
+  });
+  assert.equal(yestAfter.data.tasks.length, 0);
+
+  // Cross-user ownership check (403)
+  const forbidden = await api('/api/tasks/rollover', {
+    method: 'POST',
+    token: tokenB,
+    body: {
+      taskIds: [id1],
+      targetDateKey: '2026-12-05',
+      action: 'move_to_date',
+    },
+  });
+  assert.equal(forbidden.status, 403);
+});

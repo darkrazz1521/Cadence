@@ -137,6 +137,9 @@ export const storageService = {
     const defaults = {
       soundEnabled: true,
       use12Hour: true,
+      ambientSound: 'off',
+      ambientVolume: 0.45,
+      defaultCyclePreset: 'off',
     };
     const parsed = safeParse(safeGetItem(STORAGE_KEYS.PREFERENCES), {});
     return { ...defaults, ...(parsed || {}) };
@@ -146,11 +149,51 @@ export const storageService = {
     safeSetItem(STORAGE_KEYS.PREFERENCES, JSON.stringify(prefs));
   },
 
-  // --- Cloud REST API Sync (Tasks & Brain Dump Inbox) ---
+  loadScratchpad() {
+    const parsed = safeParse(safeGetItem(STORAGE_KEYS.SCRATCHPAD), []);
+    return Array.isArray(parsed) ? parsed : [];
+  },
+
+  saveScratchpad(notes) {
+    safeSetItem(STORAGE_KEYS.SCRATCHPAD, JSON.stringify(notes));
+  },
+
+  getRolloverDismissedDate() {
+    return safeGetItem(STORAGE_KEYS.ROLLOVER_DISMISSED_DATE);
+  },
+
+  setRolloverDismissedDate(dateKey) {
+    if (!dateKey) {
+      try {
+        window.localStorage.removeItem(STORAGE_KEYS.ROLLOVER_DISMISSED_DATE);
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+    safeSetItem(STORAGE_KEYS.ROLLOVER_DISMISSED_DATE, dateKey);
+  },
+
+  // --- Cloud REST API Sync (Tasks, Brain Dump Inbox & Rollover) ---
   async fetchCloudTasks(dateKey) {
     const query = dateKey ? `?date=${encodeURIComponent(dateKey)}` : '';
     const data = await apiRequest(`/api/tasks${query}`);
     return (data.tasks || []).map(normalizeTask);
+  },
+
+  async fetchIncompleteTasksForDate(dateKey) {
+    const data = await apiRequest(
+      `/api/tasks?date=${encodeURIComponent(dateKey)}&incompleteOnly=true`
+    );
+    return (data.tasks || []).map(normalizeTask);
+  },
+
+  async rolloverCloudTasks(taskIds, action, targetDateKey) {
+    const data = await apiRequest('/api/tasks/rollover', {
+      method: 'POST',
+      body: { taskIds, action, targetDateKey },
+    });
+    return (data.updatedTasks || []).map(normalizeTask);
   },
 
   async fetchCloudInbox() {

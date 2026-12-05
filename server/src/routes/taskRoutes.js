@@ -4,6 +4,7 @@ import {
   createTask,
   deleteTask,
   getTasks,
+  rolloverTasks,
   updateTask,
 } from '../controllers/taskController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
@@ -15,6 +16,7 @@ router.use(authMiddleware);
 router.get('/', getTasks);
 router.post('/', createTask);
 router.post('/bulk', bulkImportTasks);
+router.post('/rollover', rolloverTasks);
 router.patch('/:id', updateTask);
 router.delete('/:id', deleteTask);
 

@@ -206,7 +206,7 @@ async function materializeRecurringTasksForDate(userId, targetDateKey) {
 
 export async function getTasks(req, res, next) {
   try {
-    const { date, inbox } = req.query;
+    const { date, inbox, incompleteOnly } = req.query;
 
     if (inbox === 'true') {
       const inboxTasks = await Task.find({
@@ -222,8 +222,14 @@ export async function getTasks(req, res, next) {
       if (typeof date !== 'string' || !DATE_KEY_REGEX.test(date)) {
         return res.status(400).json({ error: 'Query parameter "date" must be YYYY-MM-DD.' });
       }
-      await materializeRecurringTasksForDate(req.user._id, date);
+      if (incompleteOnly !== 'true') {
+        await materializeRecurringTasksForDate(req.user._id, date);
+      }
       filter.dateKey = date;
+    }
+
+    if (incompleteOnly === 'true') {
+      filter.status = { $ne: 'completed' };
     }
 
     const tasks = await Task.find(filter).sort({ scheduledStart: 1, createdAt: -1 });
@@ -429,6 +435,77 @@ export async function deleteTask(req, res, next) {
 
     await task.deleteOne();
     return res.status(200).json({ message: 'Task deleted.', id });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function rolloverTasks(req, res, next) {
+  try {
+    const { taskIds, targetDateKey, action } = req.body || {};
+
+    if (!Array.isArray(taskIds) || taskIds.length === 0) {
+      return res.status(400).json({ error: 'Provide a non-empty taskIds array.' });
+    }
+    if (taskIds.length > 100) {
+      return res.status(400).json({ error: 'Cannot roll over more than 100 tasks at once.' });
+    }
+    if (action !== 'move_to_date' && action !== 'send_to_inbox') {
+      return res
+        .status(400)
+        .json({ error: 'action must be "move_to_date" or "send_to_inbox".' });
+    }
+
+    const uniqueIds = [...new Set(taskIds.map((id) => String(id)))];
+    for (const id of uniqueIds) {
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({ error: 'Invalid task ID format in taskIds.' });
+      }
+    }
+
+    let resolvedTargetDate = null;
+    if (action === 'move_to_date') {
+      resolvedTargetDate =
+        typeof targetDateKey === 'string' && targetDateKey.trim()
+          ? targetDateKey.trim()
+          : getLocalDateKeyFallback(new Date());
+      if (!DATE_KEY_REGEX.test(resolvedTargetDate)) {
+        return res.status(400).json({ error: 'targetDateKey must use YYYY-MM-DD format.' });
+      }
+    }
+
+    const foundTasks = await Task.find({ _id: { $in: uniqueIds } });
+    if (foundTasks.length === 0) {
+      return res.status(404).json({ error: 'No matching tasks found.' });
+    }
+
+    const unauthorized = foundTasks.some(
+      (t) => t.userId.toString() !== req.user._id.toString()
+    );
+    if (unauthorized) {
+      return res.status(403).json({ error: 'Forbidden: you do not own all selected tasks.' });
+    }
+
+    const updatedTasks = [];
+    for (const task of foundTasks) {
+      if (action === 'move_to_date') {
+        task.isInbox = false;
+        task.dateKey = resolvedTargetDate;
+        task.scheduledStart = null;
+        task.scheduledEnd = null;
+      } else {
+        task.isInbox = true;
+        task.dateKey = null;
+        task.scheduledStart = null;
+        task.scheduledEnd = null;
+        task.recurrence = 'none';
+        task.recurrenceSourceId = null;
+      }
+      await task.save();
+      updatedTasks.push(task.toJSON());
+    }
+
+    return res.status(200).json({ updatedTasks });
   } catch (err) {
     return next(err);
   }

@@ -172,14 +172,16 @@ export function TopHeader({ timerState }) {
               <span
                 className={`h-2 w-2 rounded-full ${
                   activeSession.status === 'running'
-                    ? 'animate-pulse bg-indigo-600'
+                    ? activeSession.phase === 'break'
+                      ? 'animate-pulse bg-teal-500'
+                      : 'animate-pulse bg-indigo-600'
                     : activeSession.status === 'completed_alert'
                     ? 'bg-emerald-500'
                     : 'bg-amber-500'
                 }`}
               />
               <span className="max-w-[120px] truncate text-xs font-medium text-indigo-950">
-                {activeTask.title}
+                {activeSession.phase === 'break' ? `Break · ${activeTask.title}` : activeTask.title}
               </span>
               <span className="font-[family-name:var(--font-mono)] text-xs font-semibold tabular-nums text-indigo-700">
                 {activeSession.status === 'completed_alert' ? '00:00' : miniCountdown}

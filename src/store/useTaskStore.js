@@ -1,11 +1,12 @@
 import { create } from 'zustand';
-import { DEFAULT_USER_ID } from '../constants/defaults';
+import { CYCLE_PRESETS, DEFAULT_USER_ID } from '../constants/defaults';
 import { storageService } from '../services/storageService';
-import { unlockAudio } from '../services/audioService';
+import { stopAmbientSound, unlockAudio } from '../services/audioService';
 import { generateId, sanitizeText } from '../utils/taskUtils';
 import {
   combineDateAndTimeToIso,
   getLocalDateKey,
+  shiftDateKey,
   suggestNextTimeSlot,
 } from '../utils/timeUtils';
 import { materializeGuestRecurringTasks } from '../utils/recurrenceUtils';
@@ -30,8 +31,28 @@ function persistSessionAndReturn(activeSession) {
   return { activeSession };
 }
 
+function computeCycleSplit(totalFocusMs, cyclePreset) {
+  const preset = CYCLE_PRESETS[cyclePreset] || CYCLE_PRESETS.off;
+  if (!preset.focusMinutes || cyclePreset === 'off') {
+    return {
+      phaseDurationMs: Math.max(1000, totalFocusMs),
+      remainingFocusBudgetMs: 0,
+    };
+  }
+  const maxRoundMs = preset.focusMinutes * 60 * 1000;
+  const phaseDurationMs = Math.min(maxRoundMs, Math.max(1000, totalFocusMs));
+  const remainingFocusBudgetMs = Math.max(0, totalFocusMs - phaseDurationMs);
+  return { phaseDurationMs, remainingFocusBudgetMs };
+}
+
 function commitElapsedOnTasks(tasks, session, now = Date.now()) {
-  if (!session || session.status !== 'running' || !session.endTime || !session.lastCommittedAt) {
+  if (
+    !session ||
+    session.status !== 'running' ||
+    session.phase === 'break' ||
+    !session.endTime ||
+    !session.lastCommittedAt
+  ) {
     return { tasks, session, changedTask: null };
   }
 
@@ -61,9 +82,25 @@ function commitElapsedOnTasks(tasks, session, now = Date.now()) {
   return { tasks: nextTasks, session: nextSession, changedTask };
 }
 
+function filterOutRecurringDuplicatesOnToday(yesterdayIncomplete, todayTasks) {
+  const todayRecurringKeys = new Set(
+    todayTasks
+      .filter((t) => !t.isInbox)
+      .map((t) => t.recurrenceSourceId || t.id)
+      .filter(Boolean)
+  );
+
+  return yesterdayIncomplete.filter((task) => {
+    if (!task.recurrence || task.recurrence === 'none') return true;
+    const key = task.recurrenceSourceId || task.id;
+    return !todayRecurringKeys.has(key);
+  });
+}
+
 const initialAuth = useAuthStore.getState().isAuthenticated;
 const initialAllLocal = initialAuth ? [] : storageService.loadLocalTasks();
 const initialTodayKey = getLocalDateKey(new Date());
+const initialYesterdayKey = shiftDateKey(initialTodayKey, -1);
 const initialMaterialized = initialAuth
   ? { nextTasks: [] }
   : materializeGuestRecurringTasks(initialAllLocal, initialTodayKey);
@@ -76,7 +113,19 @@ const initialDailyTasks = initialMaterialized.nextTasks.filter((t) => !t.isInbox
 const initialInboxTasks = initialMaterialized.nextTasks.filter((t) => t.isInbox);
 const initialTemplates = initialAuth ? [] : storageService.loadLocalTemplates();
 const initialPrefs = storageService.loadPreferences();
+const initialScratchpad = storageService.loadScratchpad();
+const initialRolloverDismissed = storageService.getRolloverDismissedDate();
 const initialRawSession = storageService.loadActiveSession();
+
+const initialRolloverTasks =
+  !initialAuth && initialRolloverDismissed !== initialTodayKey
+    ? filterOutRecurringDuplicatesOnToday(
+        initialDailyTasks.filter(
+          (t) => t.dateKey === initialYesterdayKey && t.status !== 'completed'
+        ),
+        initialDailyTasks.filter((t) => t.dateKey === initialTodayKey)
+      )
+    : [];
 
 // Reconcile any elapsed time that passed while the browser was closed/reloading (SRS Sec. 5.3)
 const reconciled = commitElapsedOnTasks(initialDailyTasks, initialRawSession, Date.now());
@@ -91,6 +140,9 @@ export const useTaskStore = create((set, get) => ({
   tasks: reconciled.tasks,
   inboxTasks: initialInboxTasks,
   templates: initialTemplates,
+  scratchpadNotes: initialScratchpad,
+  rolloverTasks: initialRolloverTasks,
+  rolloverDismissedDate: initialRolloverDismissed,
   activeSession: reconciled.session,
   selectedDate: initialTodayKey,
   activeView: 'workspace', // 'workspace' | 'timeline' | 'summary'
@@ -120,8 +172,48 @@ export const useTaskStore = create((set, get) => ({
   setPrefilledSlot: (prefilledSlot) => set({ prefilledSlot }),
   clearPrefilledSlot: () => set({ prefilledSlot: null }),
 
+  loadRolloverCandidates: async (todayTasksOverride = null) => {
+    const todayKey = get().selectedDate;
+    const realTodayKey = getLocalDateKey(new Date());
+    if (todayKey !== realTodayKey) return;
+
+    if (get().rolloverDismissedDate === realTodayKey) {
+      set({ rolloverTasks: [] });
+      return;
+    }
+
+    const yesterdayKey = shiftDateKey(realTodayKey, -1);
+
+    if (!isCloudMode()) {
+      const localAll = storageService.loadLocalTasks();
+      const yestIncomplete = localAll.filter(
+        (t) => !t.isInbox && t.dateKey === yesterdayKey && t.status !== 'completed'
+      );
+      const todayTasks =
+        todayTasksOverride ||
+        localAll.filter((t) => !t.isInbox && t.dateKey === realTodayKey);
+      set({
+        rolloverTasks: filterOutRecurringDuplicatesOnToday(yestIncomplete, todayTasks),
+      });
+      return;
+    }
+
+    try {
+      const yestIncomplete = await storageService.fetchIncompleteTasksForDate(yesterdayKey);
+      const todayTasks =
+        todayTasksOverride ||
+        get().tasks.filter((t) => !t.isInbox && t.dateKey === realTodayKey);
+      set({
+        rolloverTasks: filterOutRecurringDuplicatesOnToday(yestIncomplete, todayTasks),
+      });
+    } catch {
+      // Non-blocking rollover check
+    }
+  },
+
   loadTasksForDate: async (dateKeyParam) => {
     const targetDate = dateKeyParam || get().selectedDate;
+    const realTodayKey = getLocalDateKey(new Date());
 
     if (!isCloudMode()) {
       const localAll = storageService.loadLocalTasks();
@@ -129,13 +221,20 @@ export const useTaskStore = create((set, get) => ({
       if (materialized.nextTasks !== localAll) {
         storageService.saveLocalTasks(materialized.nextTasks);
       }
+      const nextDaily = materialized.nextTasks.filter((t) => !t.isInbox);
       set({
-        tasks: materialized.nextTasks.filter((t) => !t.isInbox),
+        tasks: nextDaily,
         inboxTasks: materialized.nextTasks.filter((t) => t.isInbox),
         templates: storageService.loadLocalTemplates(),
         isLoadingTasks: false,
         syncError: null,
       });
+
+      if (targetDate === realTodayKey) {
+        get().loadRolloverCandidates(
+          nextDaily.filter((t) => t.dateKey === realTodayKey)
+        );
+      }
       return;
     }
 
@@ -175,6 +274,10 @@ export const useTaskStore = create((set, get) => ({
           })
           .catch(() => {});
       }
+
+      if (targetDate === realTodayKey) {
+        get().loadRolloverCandidates(cloudTasks);
+      }
     } catch (err) {
       set({
         isLoadingTasks: false,
@@ -189,8 +292,9 @@ export const useTaskStore = create((set, get) => ({
     if (materialized.nextTasks !== localAll) {
       storageService.saveLocalTasks(materialized.nextTasks);
     }
+    const nextDaily = materialized.nextTasks.filter((t) => !t.isInbox);
     set({
-      tasks: materialized.nextTasks.filter((t) => !t.isInbox),
+      tasks: nextDaily,
       inboxTasks: materialized.nextTasks.filter((t) => t.isInbox),
       templates: storageService.loadLocalTemplates(),
       isLoadingTasks: false,
@@ -198,6 +302,155 @@ export const useTaskStore = create((set, get) => ({
       syncError: null,
       pendingInboxAssignId: null,
     });
+    get().loadRolloverCandidates();
+  },
+
+  // --- Smart Rollover Actions (Phase 6) ---
+  dismissRolloverToday: () => {
+    const todayKey = getLocalDateKey(new Date());
+    storageService.setRolloverDismissedDate(todayKey);
+    set({ rolloverDismissedDate: todayKey, rolloverTasks: [] });
+  },
+
+  rolloverMoveToToday: async (taskIdsInput) => {
+    const ids = Array.isArray(taskIdsInput) ? taskIdsInput : [taskIdsInput];
+    if (ids.length === 0) return;
+
+    const todayKey = getLocalDateKey(new Date());
+    const idSet = new Set(ids);
+    const { rolloverTasks, tasks, inboxTasks, selectedDate } = get();
+
+    if (!isCloudMode()) {
+      const movedTasks = [];
+      const nextTasks = tasks.map((t) => {
+        if (!idSet.has(t.id)) return t;
+        const updated = {
+          ...t,
+          isInbox: false,
+          dateKey: todayKey,
+          scheduledStart: null,
+          scheduledEnd: null,
+        };
+        movedTasks.push(updated);
+        return updated;
+      });
+
+      saveLocalAllIfGuest(nextTasks, inboxTasks);
+      set({
+        tasks: nextTasks,
+        rolloverTasks: rolloverTasks.filter((t) => !idSet.has(t.id)),
+      });
+      return;
+    }
+
+    set({ isSyncing: true, syncError: null });
+    try {
+      const updatedTasks = await storageService.rolloverCloudTasks(
+        ids,
+        'move_to_date',
+        todayKey
+      );
+      set((state) => ({
+        rolloverTasks: state.rolloverTasks.filter((t) => !idSet.has(t.id)),
+        tasks:
+          selectedDate === todayKey
+            ? [...updatedTasks, ...state.tasks.filter((t) => !idSet.has(t.id))]
+            : state.tasks,
+        isSyncing: false,
+      }));
+    } catch (err) {
+      set({
+        isSyncing: false,
+        syncError: err.message || 'Could not move tasks to Today.',
+      });
+    }
+  },
+
+  rolloverSendToInbox: async (taskIdsInput) => {
+    const ids = Array.isArray(taskIdsInput) ? taskIdsInput : [taskIdsInput];
+    if (ids.length === 0) return;
+
+    const idSet = new Set(ids);
+    const { rolloverTasks, tasks, inboxTasks } = get();
+
+    if (!isCloudMode()) {
+      const movedToInbox = [];
+      const remainingDaily = tasks.filter((t) => {
+        if (!idSet.has(t.id)) return true;
+        movedToInbox.push({
+          ...t,
+          isInbox: true,
+          dateKey: null,
+          scheduledStart: null,
+          scheduledEnd: null,
+          recurrence: 'none',
+          recurrenceSourceId: null,
+        });
+        return false;
+      });
+
+      const nextInbox = [...movedToInbox, ...inboxTasks];
+      saveLocalAllIfGuest(remainingDaily, nextInbox);
+      set({
+        tasks: remainingDaily,
+        inboxTasks: nextInbox,
+        rolloverTasks: rolloverTasks.filter((t) => !idSet.has(t.id)),
+      });
+      return;
+    }
+
+    set({ isSyncing: true, syncError: null });
+    try {
+      const updatedTasks = await storageService.rolloverCloudTasks(ids, 'send_to_inbox');
+      set((state) => ({
+        rolloverTasks: state.rolloverTasks.filter((t) => !idSet.has(t.id)),
+        tasks: state.tasks.filter((t) => !idSet.has(t.id)),
+        inboxTasks: [...updatedTasks, ...state.inboxTasks],
+        isSyncing: false,
+      }));
+    } catch (err) {
+      set({
+        isSyncing: false,
+        syncError: err.message || 'Could not send tasks to Inbox.',
+      });
+    }
+  },
+
+  // --- Distraction Scratchpad Actions (Phase 6) ---
+  addScratchpadNote: (rawText) => {
+    const cleanText = sanitizeText(rawText, 180);
+    if (!cleanText) return null;
+
+    const note = {
+      id: generateId('note'),
+      text: cleanText,
+      createdAt: new Date().toISOString(),
+    };
+    const nextNotes = [note, ...get().scratchpadNotes];
+    storageService.saveScratchpad(nextNotes);
+    set({ scratchpadNotes: nextNotes });
+    return note;
+  },
+
+  deleteScratchpadNote: (noteId) => {
+    const nextNotes = get().scratchpadNotes.filter((n) => n.id !== noteId);
+    storageService.saveScratchpad(nextNotes);
+    set({ scratchpadNotes: nextNotes });
+  },
+
+  sendScratchpadToInbox: (noteId, fallbackCategory = 'Deep Work') => {
+    const note = get().scratchpadNotes.find((n) => n.id === noteId);
+    if (!note) return;
+
+    get().addInboxItem({
+      title: note.text,
+      category: fallbackCategory,
+      durationMinutes: 30,
+    });
+
+    const nextNotes = get().scratchpadNotes.filter((n) => n.id !== noteId);
+    storageService.saveScratchpad(nextNotes);
+    set({ scratchpadNotes: nextNotes });
   },
 
   // Filters & Navigation
@@ -223,6 +476,26 @@ export const useTaskStore = create((set, get) => ({
     const nextPrefs = {
       ...get().preferences,
       use12Hour: !get().preferences.use12Hour,
+    };
+    storageService.savePreferences(nextPrefs);
+    set({ preferences: nextPrefs });
+  },
+
+  setAmbientSound: (ambientSound) => {
+    unlockAudio();
+    const nextPrefs = {
+      ...get().preferences,
+      ambientSound,
+    };
+    storageService.savePreferences(nextPrefs);
+    set({ preferences: nextPrefs });
+  },
+
+  setAmbientVolumePref: (ambientVolume) => {
+    const clamped = Math.max(0, Math.min(1, Number(ambientVolume) || 0));
+    const nextPrefs = {
+      ...get().preferences,
+      ambientVolume: clamped,
     };
     storageService.savePreferences(nextPrefs);
     set({ preferences: nextPrefs });
@@ -750,7 +1023,6 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    // In Guest mode, turning off recurrence on a generated occurrence stops master too
     let finalTasks = nextTasks;
     if (!isCloudMode() && updates.recurrence === 'none') {
       const editedTask = nextTasks.find((t) => t.id === taskId);
@@ -775,6 +1047,7 @@ export const useTaskStore = create((set, get) => ({
     saveLocalAllIfGuest(nextTasks, get().inboxTasks);
 
     if (activeSession?.taskId === taskId) {
+      stopAmbientSound();
       storageService.saveActiveSession(null);
       set({ tasks: nextTasks, activeSession: null });
     } else {
@@ -996,14 +1269,18 @@ export const useTaskStore = create((set, get) => ({
     }
   },
 
-  // Focus Mode & Drift-Free Timestamp Timer Actions (FR-10 – FR-13, Sec. 5.3)
+  // --- Focus Mode, Auto Break Cycles & Drift-Free Timestamp Timer Actions ---
   startFocus: (taskId) => {
     unlockAudio();
-    const { tasks: previousTasks, activeSession } = get();
+    const { tasks: previousTasks, activeSession, preferences } = get();
     const targetTask = previousTasks.find((t) => t.id === taskId);
     if (!targetTask) return;
 
-    if (activeSession && activeSession.taskId === taskId && activeSession.status !== 'completed_alert') {
+    if (
+      activeSession &&
+      activeSession.taskId === taskId &&
+      activeSession.status !== 'completed_alert'
+    ) {
       const updated = { ...activeSession, isOverlayOpen: true };
       set(persistSessionAndReturn(updated));
       return;
@@ -1017,13 +1294,23 @@ export const useTaskStore = create((set, get) => ({
     );
     saveLocalAllIfGuest(nextTasks, get().inboxTasks);
 
-    const durationMs = Math.max(1, Number(targetTask.durationMinutes) || 30) * 60 * 1000;
+    const totalBlockFocusMs = Math.max(1, Number(targetTask.durationMinutes) || 30) * 60 * 1000;
+    const cyclePreset = preferences.defaultCyclePreset || 'off';
+    const { phaseDurationMs, remainingFocusBudgetMs } = computeCycleSplit(
+      totalBlockFocusMs,
+      cyclePreset
+    );
+
     const newSession = {
       taskId,
       status: 'running',
-      totalDurationMs: durationMs,
-      endTime: now + durationMs,
+      cyclePreset,
+      phase: 'focus',
+      cycleNumber: 1,
+      totalDurationMs: phaseDurationMs,
+      endTime: now + phaseDurationMs,
       remainingMsWhenPaused: null,
+      remainingFocusBudgetMs,
       lastCommittedAt: now,
       isOverlayOpen: true,
     };
@@ -1040,6 +1327,125 @@ export const useTaskStore = create((set, get) => ({
       );
     }
     get()._syncPatch(taskId, { status: 'in_progress' }, previousTasks, { silent: true });
+  },
+
+  setFocusCyclePreset: (presetId) => {
+    unlockAudio();
+    const safePreset = CYCLE_PRESETS[presetId] ? presetId : 'off';
+    const nextPrefs = {
+      ...get().preferences,
+      defaultCyclePreset: safePreset,
+    };
+    storageService.savePreferences(nextPrefs);
+
+    const { tasks: previousTasks, activeSession } = get();
+    if (!activeSession || activeSession.status === 'completed_alert') {
+      set({ preferences: nextPrefs });
+      return;
+    }
+
+    const now = Date.now();
+
+    if (activeSession.phase === 'break') {
+      // If user turns cycles off during break, immediately jump back to remaining focus
+      if (safePreset === 'off' && (activeSession.remainingFocusBudgetMs || 0) > 0) {
+        const focusMs = activeSession.remainingFocusBudgetMs;
+        const nextSession = {
+          ...activeSession,
+          cyclePreset: 'off',
+          phase: 'focus',
+          totalDurationMs: focusMs,
+          endTime: activeSession.status === 'running' ? now + focusMs : null,
+          remainingMsWhenPaused: activeSession.status === 'paused' ? focusMs : null,
+          remainingFocusBudgetMs: 0,
+          lastCommittedAt: now,
+        };
+        storageService.saveActiveSession(nextSession);
+        set({ preferences: nextPrefs, activeSession: nextSession });
+        return;
+      }
+
+      const nextSession = { ...activeSession, cyclePreset: safePreset };
+      storageService.saveActiveSession(nextSession);
+      set({ preferences: nextPrefs, activeSession: nextSession });
+      return;
+    }
+
+    // In 'focus' phase: re-split total remaining focus budget cleanly
+    const committed = commitElapsedOnTasks(previousTasks, activeSession, now);
+    const currentRemainingPhaseMs =
+      committed.session.status === 'running' && committed.session.endTime
+        ? Math.max(0, committed.session.endTime - now)
+        : Math.max(0, committed.session.remainingMsWhenPaused || 0);
+
+    const totalRemainingFocusMs =
+      currentRemainingPhaseMs + (committed.session.remainingFocusBudgetMs || 0);
+
+    const { phaseDurationMs, remainingFocusBudgetMs } = computeCycleSplit(
+      totalRemainingFocusMs,
+      safePreset
+    );
+
+    const nextSession = {
+      ...committed.session,
+      cyclePreset: safePreset,
+      phase: 'focus',
+      totalDurationMs: phaseDurationMs,
+      endTime: committed.session.status === 'running' ? now + phaseDurationMs : null,
+      remainingMsWhenPaused: committed.session.status === 'paused' ? phaseDurationMs : null,
+      remainingFocusBudgetMs,
+      lastCommittedAt: now,
+    };
+
+    saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
+    storageService.saveActiveSession(nextSession);
+    set({
+      preferences: nextPrefs,
+      tasks: committed.tasks,
+      activeSession: nextSession,
+    });
+  },
+
+  skipBreakPhase: () => {
+    unlockAudio();
+    const { activeSession } = get();
+    if (!activeSession || activeSession.phase !== 'break') return;
+
+    const now = Date.now();
+    const budget = activeSession.remainingFocusBudgetMs || 0;
+    if (budget <= 0) {
+      const finished = {
+        ...activeSession,
+        status: 'completed_alert',
+        phase: 'focus',
+        endTime: null,
+        remainingMsWhenPaused: 0,
+      };
+      storageService.saveActiveSession(finished);
+      set({ activeSession: finished });
+      return;
+    }
+
+    const { phaseDurationMs, remainingFocusBudgetMs } = computeCycleSplit(
+      budget,
+      activeSession.cyclePreset
+    );
+
+    const nextSession = {
+      ...activeSession,
+      status: 'running',
+      phase: 'focus',
+      cycleNumber: (activeSession.cycleNumber || 1) + 1,
+      totalDurationMs: phaseDurationMs,
+      endTime: now + phaseDurationMs,
+      remainingMsWhenPaused: null,
+      remainingFocusBudgetMs,
+      lastCommittedAt: now,
+      isOverlayOpen: true,
+    };
+
+    storageService.saveActiveSession(nextSession);
+    set({ activeSession: nextSession });
   },
 
   pauseFocus: () => {
@@ -1124,7 +1530,13 @@ export const useTaskStore = create((set, get) => ({
     });
 
     let nextSession;
-    if (activeSession.status === 'running') {
+    if (activeSession.phase === 'break') {
+      // Extending during a break adds extra time to the remaining focus budget
+      nextSession = {
+        ...committed.session,
+        remainingFocusBudgetMs: (committed.session.remainingFocusBudgetMs || 0) + extraMs,
+      };
+    } else if (activeSession.status === 'running') {
       nextSession = {
         ...committed.session,
         totalDurationMs: committed.session.totalDurationMs + extraMs,
@@ -1140,6 +1552,7 @@ export const useTaskStore = create((set, get) => ({
       nextSession = {
         ...committed.session,
         status: 'running',
+        phase: 'focus',
         totalDurationMs: committed.session.totalDurationMs + extraMs,
         endTime: now + extraMs,
         remainingMsWhenPaused: null,
@@ -1159,24 +1572,14 @@ export const useTaskStore = create((set, get) => ({
 
   finishFocusTimer: () => {
     const { tasks: previousTasks, activeSession } = get();
-    if (!activeSession || activeSession.status !== 'running') return false;
+    if (!activeSession || activeSession.status !== 'running') return null;
 
+    const now = Date.now();
     const committed = commitElapsedOnTasks(
       previousTasks,
       activeSession,
-      activeSession.endTime || Date.now()
+      activeSession.endTime || now
     );
-    const nextSession = {
-      ...committed.session,
-      status: 'completed_alert',
-      endTime: null,
-      remainingMsWhenPaused: 0,
-      isOverlayOpen: true,
-    };
-
-    saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
-    storageService.saveActiveSession(nextSession);
-    set({ tasks: committed.tasks, activeSession: nextSession });
 
     if (committed.changedTask) {
       get()._syncPatch(
@@ -1187,10 +1590,76 @@ export const useTaskStore = create((set, get) => ({
       );
     }
 
-    return true;
+    const preset = CYCLE_PRESETS[committed.session.cyclePreset] || CYCLE_PRESETS.off;
+    const remainingBudget = committed.session.remainingFocusBudgetMs || 0;
+
+    // 1. Focus round finished -> transition to Break if cycles enabled & budget left
+    if (committed.session.phase !== 'break' && preset.breakMinutes > 0 && remainingBudget > 0) {
+      const breakMs = preset.breakMinutes * 60 * 1000;
+      const anchorEnd = committed.session.endTime || now;
+      const nextEndTime = anchorEnd + breakMs;
+
+      const breakSession = {
+        ...committed.session,
+        status: 'running',
+        phase: 'break',
+        totalDurationMs: breakMs,
+        endTime: nextEndTime > now ? nextEndTime : now + breakMs,
+        remainingMsWhenPaused: null,
+      };
+
+      saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
+      storageService.saveActiveSession(breakSession);
+      set({ tasks: committed.tasks, activeSession: breakSession });
+      return { outcome: 'phase_break', breakMinutes: preset.breakMinutes };
+    }
+
+    // 2. Break round finished -> transition to next Focus round
+    if (committed.session.phase === 'break' && remainingBudget > 0) {
+      const { phaseDurationMs, remainingFocusBudgetMs } = computeCycleSplit(
+        remainingBudget,
+        committed.session.cyclePreset
+      );
+      const anchorEnd = committed.session.endTime || now;
+      const nextEndTime = anchorEnd + phaseDurationMs;
+
+      const nextFocusSession = {
+        ...committed.session,
+        status: 'running',
+        phase: 'focus',
+        cycleNumber: (committed.session.cycleNumber || 1) + 1,
+        totalDurationMs: phaseDurationMs,
+        endTime: nextEndTime > now ? nextEndTime : now + phaseDurationMs,
+        remainingMsWhenPaused: null,
+        remainingFocusBudgetMs,
+        lastCommittedAt: now,
+      };
+
+      saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
+      storageService.saveActiveSession(nextFocusSession);
+      set({ tasks: committed.tasks, activeSession: nextFocusSession });
+      return { outcome: 'phase_focus', cycleNumber: nextFocusSession.cycleNumber };
+    }
+
+    // 3. Entire block complete -> show completion alert
+    const nextSession = {
+      ...committed.session,
+      status: 'completed_alert',
+      phase: 'focus',
+      endTime: null,
+      remainingMsWhenPaused: 0,
+      remainingFocusBudgetMs: 0,
+      isOverlayOpen: true,
+    };
+
+    saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
+    storageService.saveActiveSession(nextSession);
+    set({ tasks: committed.tasks, activeSession: nextSession });
+    return { outcome: 'completed_alert' };
   },
 
   completeFocusTask: () => {
+    stopAmbientSound();
     const { tasks: previousTasks, activeSession } = get();
     if (!activeSession) return;
 
@@ -1217,6 +1686,7 @@ export const useTaskStore = create((set, get) => ({
   },
 
   stopFocusSession: () => {
+    stopAmbientSound();
     const { tasks: previousTasks, activeSession } = get();
     if (!activeSession) return;
 
@@ -1238,6 +1708,9 @@ export const useTaskStore = create((set, get) => ({
   setFocusOverlayOpen: (isOpen) => {
     const { activeSession } = get();
     if (!activeSession) return;
+    if (!isOpen) {
+      stopAmbientSound();
+    }
     set(persistSessionAndReturn({ ...activeSession, isOverlayOpen: isOpen }));
   },
 

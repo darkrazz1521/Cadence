@@ -1,6 +1,8 @@
 export const STORAGE_KEYS = {
   TASKS: 'cadence_tasks_v1',
   TEMPLATES: 'cadence_templates_v1',
+  SCRATCHPAD: 'cadence_scratchpad_v1',
+  ROLLOVER_DISMISSED_DATE: 'cadence_rollover_dismissed_date_v1',
   ACTIVE_SESSION: 'cadence_active_session_v1',
   PREFERENCES: 'cadence_preferences_v1',
   INITIALIZED: 'cadence_initialized_v1',
@@ -9,6 +11,37 @@ export const STORAGE_KEYS = {
 export const DEFAULT_USER_ID = 'guest_local';
 
 export const DURATION_PRESETS = [15, 30, 45, 60, 90];
+
+export const CYCLE_PRESETS = {
+  off: {
+    id: 'off',
+    label: 'Continuous',
+    shortLabel: 'Off',
+    focusMinutes: null,
+    breakMinutes: 0,
+  },
+  '25_5': {
+    id: '25_5',
+    label: '25m Focus / 5m Break',
+    shortLabel: '25 / 5',
+    focusMinutes: 25,
+    breakMinutes: 5,
+  },
+  '45_5': {
+    id: '45_5',
+    label: '45m Focus / 5m Break',
+    shortLabel: '45 / 5',
+    focusMinutes: 45,
+    breakMinutes: 5,
+  },
+};
+
+export const AMBIENT_SOUNDS = [
+  { id: 'off', label: 'Off' },
+  { id: 'brown', label: 'Brown Noise' },
+  { id: 'white', label: 'White Noise' },
+  { id: 'rain', label: 'Soft Rain' },
+];
 
 export const RECURRENCE_OPTIONS = [
   { value: 'none', label: 'Does not repeat' },
