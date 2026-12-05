@@ -10,6 +10,7 @@ import {
   suggestNextTimeSlot,
 } from '../utils/timeUtils';
 import { materializeGuestRecurringTasks } from '../utils/recurrenceUtils';
+import { computeMultiDayAnalytics } from '../utils/weeklyAnalyticsUtils';
 import { useAuthStore } from './useAuthStore';
 
 function isCloudMode() {
@@ -112,6 +113,7 @@ if (!initialAuth && initialMaterialized.nextTasks !== initialAllLocal) {
 const initialDailyTasks = initialMaterialized.nextTasks.filter((t) => !t.isInbox);
 const initialInboxTasks = initialMaterialized.nextTasks.filter((t) => t.isInbox);
 const initialTemplates = initialAuth ? [] : storageService.loadLocalTemplates();
+const initialGoals = initialAuth ? {} : storageService.loadLocalGoals();
 const initialPrefs = storageService.loadPreferences();
 const initialScratchpad = storageService.loadScratchpad();
 const initialRolloverDismissed = storageService.getRolloverDismissedDate();
@@ -157,6 +159,13 @@ export const useTaskStore = create((set, get) => ({
   pendingInboxAssignId: null,
   templateNotice: null,
 
+  // Phase 7 Analytics, Goals & Command Palette States
+  summaryTab: 'today', // 'today' | 'trends'
+  isCommandPaletteOpen: false,
+  categoryGoals: initialGoals,
+  multiDayAnalytics: null,
+  isLoadingAnalytics: false,
+
   // Cloud Sync UI States
   isLoadingTasks: false,
   isSyncing: false,
@@ -164,6 +173,8 @@ export const useTaskStore = create((set, get) => ({
   prefilledSlot: null,
 
   setActiveView: (activeView) => set({ activeView }),
+  setSummaryTab: (summaryTab) => set({ summaryTab }),
+  setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
   setInboxOpen: (isInboxOpen) => set({ isInboxOpen }),
   setTemplatesOpen: (isTemplatesOpen) => set({ isTemplatesOpen, templateNotice: null }),
   setPendingInboxAssignId: (pendingInboxAssignId) => set({ pendingInboxAssignId }),
@@ -171,6 +182,72 @@ export const useTaskStore = create((set, get) => ({
   clearSyncError: () => set({ syncError: null }),
   setPrefilledSlot: (prefilledSlot) => set({ prefilledSlot }),
   clearPrefilledSlot: () => set({ prefilledSlot: null }),
+
+  loadWeeklyAnalytics: async (days = 90) => {
+    const todayKey = getLocalDateKey(new Date());
+    if (!isCloudMode()) {
+      const localAll = storageService.loadLocalTasks();
+      const analytics = computeMultiDayAnalytics(localAll, { days, todayKey });
+      const localGoals = storageService.loadLocalGoals();
+      set({
+        multiDayAnalytics: analytics,
+        categoryGoals: localGoals,
+        isLoadingAnalytics: false,
+      });
+      return analytics;
+    }
+
+    set({ isLoadingAnalytics: true });
+    try {
+      const [analytics, goals] = await Promise.all([
+        storageService.fetchCloudAnalytics(days, todayKey),
+        storageService.fetchCloudGoals(),
+      ]);
+      set({
+        multiDayAnalytics: analytics,
+        categoryGoals: goals,
+        isLoadingAnalytics: false,
+      });
+      return analytics;
+    } catch (err) {
+      set({
+        isLoadingAnalytics: false,
+        syncError: err.message || 'Failed to load weekly analytics.',
+      });
+      return null;
+    }
+  },
+
+  saveCategoryGoals: async (rawGoals) => {
+    const cleaned = {};
+    for (const [cat, val] of Object.entries(rawGoals || {})) {
+      const num = Number(val);
+      if (cat && Number.isFinite(num) && num > 0 && num <= 168) {
+        cleaned[cat] = Math.round(num * 10) / 10;
+      }
+    }
+
+    if (!isCloudMode()) {
+      storageService.saveLocalGoals(cleaned);
+      set({ categoryGoals: cleaned });
+      return cleaned;
+    }
+
+    const previousGoals = get().categoryGoals;
+    set({ categoryGoals: cleaned, isSyncing: true, syncError: null });
+    try {
+      const saved = await storageService.updateCloudGoals(cleaned);
+      set({ categoryGoals: saved, isSyncing: false });
+      return saved;
+    } catch (err) {
+      set({
+        categoryGoals: previousGoals,
+        isSyncing: false,
+        syncError: err.message || 'Failed to save weekly category goals.',
+      });
+      return previousGoals;
+    }
+  },
 
   loadRolloverCandidates: async (todayTasksOverride = null) => {
     const todayKey = get().selectedDate;
@@ -297,6 +374,9 @@ export const useTaskStore = create((set, get) => ({
       tasks: nextDaily,
       inboxTasks: materialized.nextTasks.filter((t) => t.isInbox),
       templates: storageService.loadLocalTemplates(),
+      categoryGoals: storageService.loadLocalGoals(),
+      multiDayAnalytics: null,
+      isCommandPaletteOpen: false,
       isLoadingTasks: false,
       isSyncing: false,
       syncError: null,

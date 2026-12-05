@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Check, Edit3, Target, X } from 'lucide-react';
+import { CATEGORY_PRESETS, getCategoryStyle } from '../../constants/defaults';
+
+function formatHoursLabel(seconds) {
+  const hours = (seconds || 0) / 3600;
+  if (hours === 0) return '0h';
+  if (hours < 0.1) return `${Math.round((seconds || 0) / 60)}m`;
+  return `${Math.round(hours * 10) / 10}h`;
+}
+
+export function WeeklyCategoryGoals({
+  categoryGoals = {},
+  weeklyCategorySeconds = {},
+  weekStartKey,
+  onSaveGoals,
+}) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftGoals, setDraftGoals] = useState({});
+  const [isSaving, setIsSaving] = useState(false);
+
+  const categories = useMemo(() => {
+    const presetLabels = CATEGORY_PRESETS.map((c) => c.label);
+    const extraKeys = Object.keys(categoryGoals || {}).concat(
+      Object.keys(weeklyCategorySeconds || {})
+    );
+    return Array.from(new Set([...presetLabels, ...extraKeys]));
+  }, [categoryGoals, weeklyCategorySeconds]);
+
+  useEffect(() => {
+    if (!isEditing) {
+      const next = {};
+      for (const cat of categories) {
+        next[cat] = categoryGoals[cat] ? String(categoryGoals[cat]) : '';
+      }
+      setDraftGoals(next);
+    }
+  }, [categoryGoals, categories, isEditing]);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setIsSaving(true);
+    const parsed = {};
+    for (const cat of categories) {
+      const val = Number(draftGoals[cat]);
+      if (Number.isFinite(val) && val > 0 && val <= 168) {
+        parsed[cat] = Math.round(val * 10) / 10;
+      }
+    }
+    await onSaveGoals(parsed);
+    setIsSaving(false);
+    setIsEditing(false);
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Target className="h-4.5 w-4.5 text-indigo-600" />
+            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
+              Weekly Category Goals
+            </h3>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Live focus hours logged this week{weekStartKey ? ` (since ${weekStartKey})` : ''} against
+            your optional weekly targets
+          </p>
+        </div>
+
+        {!isEditing ? (
+          <button
+            type="button"
+            onClick={() => setIsEditing(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            <Edit3 className="h-3.5 w-3.5" />
+            <span>Edit Targets</span>
+          </button>
+        ) : null}
+      </div>
+
+      {isEditing ? (
+        <form onSubmit={handleSave} className="mt-4 space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {categories.map((cat) => {
+              const style = getCategoryStyle(cat);
+              return (
+                <label
+                  key={cat}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2"
+                >
+                  <span className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                    <span className={`h-2.5 w-2.5 rounded-full ${style.dot}`} />
+                    {cat}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min="0"
+                      max="168"
+                      step="0.5"
+                      placeholder="0"
+                      aria-label={`Weekly target hours for ${cat}`}
+                      value={draftGoals[cat] ?? ''}
+                      onChange={(e) =>
+                        setDraftGoals((prev) => ({ ...prev, [cat]: e.target.value }))
+                      }
+                      className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs font-semibold text-slate-900 outline-none focus:border-indigo-400"
+                    />
+                    <span className="text-[11px] text-slate-500">h/wk</span>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Cancel</span>
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>{isSaving ? 'Saving...' : 'Save Targets'}</span>
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
+          {categories.map((cat) => {
+            const style = getCategoryStyle(cat);
+            const focusedSeconds = weeklyCategorySeconds[cat] || 0;
+            const focusedHours = focusedSeconds / 3600;
+            const targetHours = Number(categoryGoals[cat]) || 0;
+            const hasTarget = targetHours > 0;
+            const rawPercent = hasTarget ? Math.round((focusedHours / targetHours) * 100) : 0;
+            const clampedBar = hasTarget ? Math.min(100, rawPercent) : 0;
+            const met = hasTarget && rawPercent >= 100;
+
+            return (
+              <div
+                key={cat}
+                className="rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-2 font-semibold text-slate-800">
+                    <span className={`h-2.5 w-2.5 rounded-full ${style.dot}`} />
+                    {cat}
+                  </span>
+
+                  <div className="tabular-nums">
+                    <strong className="font-semibold text-slate-900">
+                      {formatHoursLabel(focusedSeconds)}
+                    </strong>
+                    {hasTarget ? (
+                      <span className="text-slate-500">
+                        {' '}
+                        / {targetHours}h{' '}
+                        <span
+                          className={`ml-1 font-semibold ${
+                            met ? 'text-emerald-600' : 'text-indigo-600'
+                          }`}
+                        >
+                          ({rawPercent}%)
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-400"> · No target set</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
+                  {hasTarget ? (
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        met ? 'bg-emerald-500' : style.bar
+                      }`}
+                      style={{ width: `${Math.max(focusedSeconds > 0 ? 4 : 0, clampedBar)}%` }}
+                    />
+                  ) : (
+                    <div
+                      className={`h-full rounded-full opacity-40 ${style.bar}`}
+                      style={{ width: focusedSeconds > 0 ? '25%' : '0%' }}
+                    />
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}

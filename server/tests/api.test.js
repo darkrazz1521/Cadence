@@ -634,3 +634,167 @@ test('Phase 6: Smart Rollover incompleteOnly query, move_to_date, send_to_inbox,
   });
   assert.equal(forbidden.status, 403);
 });
+
+test('Phase 7 Analytics: heatmap, streaks, 7-day planned vs actual, estimation accuracy, and user isolation', async () => {
+  const regA = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Analytics A', email: 'analytics-a@example.com', password: 'Password123!' },
+  });
+  const regB = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Analytics B', email: 'analytics-b@example.com', password: 'Password123!' },
+  });
+  const tokenA = regA.data.token;
+  const tokenB = regB.data.token;
+
+  // Create multi-day schedule ending Sunday 2026-12-06 (Monday of week = 2026-11-30)
+  // Day 2026-12-03: active (45m planned, 45m focused = 2700s) -> streak gap test
+  // Day 2026-12-04: active (60m planned, 75m focused = 4500s on Engineering -> +25%)
+  // Day 2026-12-05: active (50m planned, 100m focused = 6000s on Engineering -> +100%)
+  // Day 2026-12-06 (today): active (60m planned, 30m focused = 1800s on Study -> -50%)
+  const fixtures = [
+    {
+      title: 'Old Streak Anchor',
+      category: 'Deep Work',
+      dateKey: '2026-12-01',
+      durationMinutes: 30,
+      actualTimeSpentSeconds: 1800,
+      status: 'completed',
+    },
+    {
+      title: 'Backend Refactor',
+      category: 'Engineering',
+      dateKey: '2026-12-04',
+      durationMinutes: 60,
+      actualTimeSpentSeconds: 4500,
+      status: 'completed',
+    },
+    {
+      title: 'API Integration',
+      category: 'Engineering',
+      dateKey: '2026-12-05',
+      durationMinutes: 40,
+      actualTimeSpentSeconds: 5700,
+      status: 'completed',
+    },
+    {
+      title: 'Algorithm Prep',
+      category: 'Study',
+      dateKey: '2026-12-06',
+      durationMinutes: 60,
+      actualTimeSpentSeconds: 1800,
+      status: 'in_progress',
+    },
+    {
+      title: 'Inbox Should Not Affect Heatmap',
+      category: 'Study',
+      isInbox: true,
+      durationMinutes: 90,
+      status: 'pending',
+    },
+  ];
+
+  for (const item of fixtures) {
+    const res = await api('/api/tasks', { method: 'POST', token: tokenA, body: item });
+    assert.equal(res.status, 201);
+  }
+
+  // Noise task for User B (must not leak to User A analytics)
+  await api('/api/tasks', {
+    method: 'POST',
+    token: tokenB,
+    body: {
+      title: 'User B Private Task',
+      category: 'Study',
+      dateKey: '2026-12-06',
+      durationMinutes: 120,
+      actualTimeSpentSeconds: 7200,
+      status: 'completed',
+    },
+  });
+
+  const analyticsRes = await api('/api/tasks/analytics?days=90&today=2026-12-06', {
+    token: tokenA,
+  });
+  assert.equal(analyticsRes.status, 200);
+  const { range, streaks, heatmap, last7Days, weeklyCategorySeconds, estimationAccuracy } =
+    analyticsRes.data;
+
+  assert.equal(range.days, 90);
+  assert.equal(range.endDateKey, '2026-12-06');
+  assert.equal(range.weekStartKey, '2026-11-30');
+  assert.equal(heatmap.length, 90);
+  assert.equal(last7Days.length, 7);
+  assert.equal(streaks.currentStreak, 3); // 12-04, 12-05, 12-06
+  assert.equal(streaks.longestStreak, 3);
+  assert.equal(streaks.activeDays, 4);
+
+  // Weekly totals should include all 4 active non-inbox tasks inside Mon 2026-11-30 .. Sun 2026-12-06
+  assert.equal(weeklyCategorySeconds.Engineering, 10200); // 4500 + 5700
+  assert.equal(weeklyCategorySeconds.Study, 1800); // User B's 7200s must not leak
+  assert.equal(weeklyCategorySeconds['Deep Work'], 1800);
+
+  const engAcc = estimationAccuracy.find((c) => c.category === 'Engineering');
+  const studyAcc = estimationAccuracy.find((c) => c.category === 'Study');
+  assert.ok(engAcc);
+  assert.equal(engAcc.totalPlannedMinutes, 100);
+  assert.equal(engAcc.totalActualMinutes, 170);
+  assert.equal(engAcc.variancePercent, 70);
+  assert.ok(engAcc.insightText.includes('+70% longer than planned on Engineering'));
+  assert.ok(studyAcc);
+  assert.equal(studyAcc.variancePercent, -50);
+
+  // Validation checks
+  const badToday = await api('/api/tasks/analytics?today=not-a-date', { token: tokenA });
+  assert.equal(badToday.status, 400);
+  const badDays = await api('/api/tasks/analytics?days=2', { token: tokenA });
+  assert.equal(badDays.status, 400);
+});
+
+test('Phase 7 Weekly Goals: GET & PUT /api/goals persistence, clearing zero targets, and validation', async () => {
+  const regRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Goals User', email: 'goals@example.com', password: 'Password123!' },
+  });
+  const token = regRes.data.token;
+
+  // Defaults empty
+  const initRes = await api('/api/goals', { token });
+  assert.equal(initRes.status, 200);
+  assert.deepEqual(initRes.data.goals, {});
+
+  // Update goals
+  const putRes = await api('/api/goals', {
+    method: 'PUT',
+    token,
+    body: {
+      goals: {
+        Study: 15,
+        Engineering: 10.5,
+        Personal: 0, // zero clears/omits optional target
+      },
+    },
+  });
+  assert.equal(putRes.status, 200);
+  assert.deepEqual(putRes.data.goals, { Study: 15, Engineering: 10.5 });
+
+  // Fetch again to confirm DB persistence
+  const fetchRes = await api('/api/goals', { token });
+  assert.equal(fetchRes.status, 200);
+  assert.deepEqual(fetchRes.data.goals, { Study: 15, Engineering: 10.5 });
+
+  // Validation error on negative or >168 hours
+  const invalidRes = await api('/api/goals', {
+    method: 'PUT',
+    token,
+    body: { goals: { Study: -5 } },
+  });
+  assert.equal(invalidRes.status, 400);
+
+  const overMaxRes = await api('/api/goals', {
+    method: 'PUT',
+    token,
+    body: { goals: { Study: 200 } },
+  });
+  assert.equal(overMaxRes.status, 400);
+});

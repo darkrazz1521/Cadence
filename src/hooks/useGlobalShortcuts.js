@@ -1,0 +1,118 @@
+import { useEffect } from 'react';
+import { useAuthStore } from '../store/useAuthStore';
+import { useTaskStore } from '../store/useTaskStore';
+
+function isEditableElement(target) {
+  if (!target || !(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest('[contenteditable="true"]'));
+}
+
+export function useGlobalShortcuts({
+  editingTask,
+  onCloseEditingTask,
+  onFocusComposer,
+  isFocusOverlayOpen,
+}) {
+  const isCommandPaletteOpen = useTaskStore((s) => s.isCommandPaletteOpen);
+  const setCommandPaletteOpen = useTaskStore((s) => s.setCommandPaletteOpen);
+  const isInboxOpen = useTaskStore((s) => s.isInboxOpen);
+  const setInboxOpen = useTaskStore((s) => s.setInboxOpen);
+  const isTemplatesOpen = useTaskStore((s) => s.isTemplatesOpen);
+  const setTemplatesOpen = useTaskStore((s) => s.setTemplatesOpen);
+  const setActiveView = useTaskStore((s) => s.setActiveView);
+
+  const authModalOpen = useAuthStore((s) => s.authModalOpen);
+  const closeAuthModal = useAuthStore((s) => s.closeAuthModal);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const lowerKey = e.key.toLowerCase();
+
+      // 1. Ctrl+K / Cmd+K toggles Command Palette globally
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && lowerKey === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(!isCommandPaletteOpen);
+        return;
+      }
+
+      // 2. Escape closes topmost open modal or drawer cleanly
+      if (e.key === 'Escape') {
+        if (isCommandPaletteOpen) {
+          e.preventDefault();
+          setCommandPaletteOpen(false);
+          return;
+        }
+        if (editingTask) {
+          e.preventDefault();
+          onCloseEditingTask?.();
+          return;
+        }
+        if (isTemplatesOpen) {
+          e.preventDefault();
+          setTemplatesOpen(false);
+          return;
+        }
+        if (authModalOpen) {
+          e.preventDefault();
+          closeAuthModal();
+          return;
+        }
+        if (isInboxOpen) {
+          e.preventDefault();
+          setInboxOpen(false);
+        }
+        return;
+      }
+
+      // Ignore single-key shortcuts while typing or while a modal/focus overlay is active
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditableElement(e.target) || isEditableElement(document.activeElement)) return;
+      if (
+        isFocusOverlayOpen ||
+        isCommandPaletteOpen ||
+        Boolean(editingTask) ||
+        isTemplatesOpen ||
+        authModalOpen
+      ) {
+        return;
+      }
+
+      if (lowerKey === 'n') {
+        e.preventDefault();
+        onFocusComposer?.();
+      } else if (lowerKey === 'i') {
+        e.preventDefault();
+        setInboxOpen(!isInboxOpen);
+      } else if (lowerKey === '1') {
+        e.preventDefault();
+        setActiveView('workspace');
+      } else if (lowerKey === '2') {
+        e.preventDefault();
+        setActiveView('timeline');
+      } else if (lowerKey === '3') {
+        e.preventDefault();
+        setActiveView('summary');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isCommandPaletteOpen,
+    setCommandPaletteOpen,
+    isInboxOpen,
+    setInboxOpen,
+    isTemplatesOpen,
+    setTemplatesOpen,
+    setActiveView,
+    authModalOpen,
+    closeAuthModal,
+    editingTask,
+    onCloseEditingTask,
+    onFocusComposer,
+    isFocusOverlayOpen,
+  ]);
+}

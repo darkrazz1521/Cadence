@@ -3,6 +3,7 @@ import { AnimatePresence } from 'framer-motion';
 import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import { DayEndSummary } from './components/analytics/DayEndSummary';
 import { AuthModal } from './components/auth/AuthModal';
+import { CommandPaletteModal } from './components/common/CommandPaletteModal';
 import { FocusModeOverlay } from './components/focus/FocusModeOverlay';
 import { BrainDumpPanel } from './components/inbox/BrainDumpPanel';
 import { TopHeader } from './components/layout/TopHeader';
@@ -14,6 +15,7 @@ import { TaskEditModal } from './components/tasks/TaskEditModal';
 import { TaskList } from './components/tasks/TaskList';
 import { TemplatesModal } from './components/templates/TemplatesModal';
 import { useCountdownTimer } from './hooks/useCountdownTimer';
+import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
 import { useAuthStore } from './store/useAuthStore';
 import { useTaskStore } from './store/useTaskStore';
 
@@ -31,6 +33,7 @@ export function App() {
   const setPrefilledSlot = useTaskStore((s) => s.setPrefilledSlot);
   const isInboxOpen = useTaskStore((s) => s.isInboxOpen);
   const isTemplatesOpen = useTaskStore((s) => s.isTemplatesOpen);
+  const isCommandPaletteOpen = useTaskStore((s) => s.isCommandPaletteOpen);
 
   const authModalOpen = useAuthStore((s) => s.authModalOpen);
   const initSession = useAuthStore((s) => s.initSession);
@@ -60,6 +63,13 @@ export function App() {
     setPrefilledSlot(slot);
     setActiveView('workspace');
   };
+
+  useGlobalShortcuts({
+    editingTask,
+    onCloseEditingTask: () => setEditingTask(null),
+    onFocusComposer: handleFocusComposer,
+    isFocusOverlayOpen: Boolean(timerState.activeSession?.isOverlayOpen && timerState.activeTask),
+  });
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -153,6 +163,16 @@ export function App() {
 
       {/* Daily Routine Templates Modal */}
       <AnimatePresence>{isTemplatesOpen && <TemplatesModal />}</AnimatePresence>
+
+      {/* Ctrl+K / Cmd+K Command Palette */}
+      <AnimatePresence>
+        {isCommandPaletteOpen && (
+          <CommandPaletteModal
+            onFocusComposer={handleFocusComposer}
+            onEditTask={(task) => setEditingTask(task)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Distraction-Free Focus Mode Overlay */}
       <AnimatePresence>

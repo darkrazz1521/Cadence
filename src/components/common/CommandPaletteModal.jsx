@@ -1,0 +1,388 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  BarChart3,
+  Bookmark,
+  CalendarClock,
+  CalendarPlus,
+  CheckCircle2,
+  CornerDownLeft,
+  Inbox,
+  LayoutGrid,
+  Play,
+  Plus,
+  Search,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import { getCategoryStyle } from '../../constants/defaults';
+import { useTaskStore } from '../../store/useTaskStore';
+import { downloadDailyIcs } from '../../utils/calendarExportUtils';
+import { formatDuration } from '../../utils/timeUtils';
+
+export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
+  const inputRef = useRef(null);
+  const [query, setQuery] = useState('');
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [notice, setNotice] = useState(null);
+
+  const tasks = useTaskStore((s) => s.tasks);
+  const inboxTasks = useTaskStore((s) => s.inboxTasks);
+  const templates = useTaskStore((s) => s.templates);
+  const selectedDate = useTaskStore((s) => s.selectedDate);
+  const setCommandPaletteOpen = useTaskStore((s) => s.setCommandPaletteOpen);
+  const setActiveView = useTaskStore((s) => s.setActiveView);
+  const setSummaryTab = useTaskStore((s) => s.setSummaryTab);
+  const setInboxOpen = useTaskStore((s) => s.setInboxOpen);
+  const setTemplatesOpen = useTaskStore((s) => s.setTemplatesOpen);
+  const startFocus = useTaskStore((s) => s.startFocus);
+  const applyTemplate = useTaskStore((s) => s.applyTemplate);
+
+  const closePalette = () => setCommandPaletteOpen(false);
+
+  useEffect(() => {
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 20);
+  }, []);
+
+  const dateTasks = useMemo(
+    () => tasks.filter((t) => t.dateKey === selectedDate),
+    [tasks, selectedDate]
+  );
+
+  const allItems = useMemo(() => {
+    const quickActions = [
+      {
+        id: 'act_workspace',
+        group: 'Navigation & Actions',
+        title: 'Switch to Workspace View',
+        subtitle: 'Tasks & Daily Schedule',
+        shortcut: '1',
+        icon: LayoutGrid,
+        run: () => {
+          setActiveView('workspace');
+          closePalette();
+        },
+      },
+      {
+        id: 'act_timeline',
+        group: 'Navigation & Actions',
+        title: 'Switch to Hourly Timeline',
+        subtitle: 'Hour-by-hour calendar blocks',
+        shortcut: '2',
+        icon: CalendarClock,
+        run: () => {
+          setActiveView('timeline');
+          closePalette();
+        },
+      },
+      {
+        id: 'act_summary',
+        group: 'Navigation & Actions',
+        title: "Open Today's Summary",
+        subtitle: 'Daily execution metrics & block log',
+        shortcut: '3',
+        icon: BarChart3,
+        run: () => {
+          setSummaryTab('today');
+          setActiveView('summary');
+          closePalette();
+        },
+      },
+      {
+        id: 'act_trends',
+        group: 'Navigation & Actions',
+        title: 'Open Weekly & Trends Analytics',
+        subtitle: '90-day focus heatmap, 7-day chart & category goals',
+        icon: TrendingUp,
+        run: () => {
+          setSummaryTab('trends');
+          setActiveView('summary');
+          closePalette();
+        },
+      },
+      {
+        id: 'act_new_task',
+        group: 'Navigation & Actions',
+        title: 'New Task in Composer',
+        subtitle: 'Supports smart shorthand like "DSA 5pm 60m #study"',
+        shortcut: 'N',
+        icon: Plus,
+        run: () => {
+          closePalette();
+          onFocusComposer?.();
+        },
+      },
+      {
+        id: 'act_inbox',
+        group: 'Navigation & Actions',
+        title: 'Open Brain Dump Inbox',
+        subtitle: `${inboxTasks.length} unscheduled item${inboxTasks.length === 1 ? '' : 's'}`,
+        shortcut: 'I',
+        icon: Inbox,
+        run: () => {
+          closePalette();
+          setInboxOpen(true);
+        },
+      },
+      {
+        id: 'act_templates',
+        group: 'Navigation & Actions',
+        title: 'Open Routine Templates',
+        subtitle: `${templates.length} saved template${templates.length === 1 ? '' : 's'}`,
+        icon: Bookmark,
+        run: () => {
+          closePalette();
+          setTemplatesOpen(true);
+        },
+      },
+      {
+        id: 'act_export_ics',
+        group: 'Navigation & Actions',
+        title: `Export Day Calendar (.ics) for ${selectedDate}`,
+        subtitle: 'Download scheduled time-blocks for Google / Apple Calendar',
+        icon: CalendarPlus,
+        run: () => {
+          const result = downloadDailyIcs(dateTasks, selectedDate);
+          if (result.downloaded) {
+            closePalette();
+          } else {
+            setNotice('No timed clock blocks scheduled on this date to export.');
+          }
+        },
+      },
+    ];
+
+    const taskItems = dateTasks.map((task) => {
+      const catStyle = getCategoryStyle(task.category);
+      const isDone = task.status === 'completed';
+      return {
+        id: `task_${task.id}`,
+        group: 'Scheduled & Flexible Tasks',
+        title: task.title,
+        subtitle: `${task.category} · ${formatDuration(task.durationMinutes)} · ${
+          isDone ? 'Completed (Edit)' : 'Enter to start Focus'
+        }`,
+        dotClass: catStyle.dot,
+        icon: isDone ? CheckCircle2 : Play,
+        run: () => {
+          closePalette();
+          if (isDone) {
+            onEditTask?.(task);
+          } else {
+            startFocus(task.id);
+          }
+        },
+      };
+    });
+
+    const inboxItems = inboxTasks.map((task) => ({
+      id: `inbox_${task.id}`,
+      group: 'Brain Dump Inbox',
+      title: task.title,
+      subtitle: `${task.category} · ${formatDuration(task.durationMinutes)} · Unscheduled`,
+      icon: Inbox,
+      run: () => {
+        closePalette();
+        setInboxOpen(true);
+      },
+    }));
+
+    const templateItems = templates.map((tpl) => ({
+      id: `tpl_${tpl.id}`,
+      group: 'Apply Routine Template',
+      title: `Apply "${tpl.name}"`,
+      subtitle: `${tpl.items?.length || 0} tasks -> apply to ${selectedDate}`,
+      icon: Bookmark,
+      run: async () => {
+        await applyTemplate(tpl.id, selectedDate);
+        closePalette();
+      },
+    }));
+
+    return [...quickActions, ...taskItems, ...inboxItems, ...templateItems];
+  }, [
+    dateTasks,
+    inboxTasks,
+    templates,
+    selectedDate,
+    setActiveView,
+    setSummaryTab,
+    setInboxOpen,
+    setTemplatesOpen,
+    startFocus,
+    applyTemplate,
+    onFocusComposer,
+    onEditTask,
+  ]);
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return allItems.slice(0, 14);
+    return allItems.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.subtitle.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q)
+    );
+  }, [allItems, query]);
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [query]);
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex((prev) =>
+        filteredItems.length === 0 ? 0 : (prev + 1) % filteredItems.length
+      );
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex((prev) =>
+        filteredItems.length === 0
+          ? 0
+          : (prev - 1 + filteredItems.length) % filteredItems.length
+      );
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const target = filteredItems[selectedIndex];
+      if (target) target.run();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closePalette();
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/35 px-4 pt-16 backdrop-blur-xs sm:pt-24"
+      onClick={closePalette}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command Palette"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97, y: -8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: -8 }}
+        transition={{ duration: 0.16 }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+      >
+        {/* Search Header */}
+        <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
+          <Search className="h-4.5 w-4.5 shrink-0 text-indigo-500" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => {
+              setNotice(null);
+              setQuery(e.target.value);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Search tasks, start focus, switch views, or apply a routine..."
+            className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+          />
+          <button
+            type="button"
+            onClick={closePalette}
+            aria-label="Close command palette"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {notice && (
+          <div className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-800">
+            {notice}
+          </div>
+        )}
+
+        {/* Result List */}
+        <div className="max-h-80 overflow-y-auto p-2">
+          {filteredItems.length === 0 ? (
+            <p className="py-10 text-center text-xs text-slate-400">
+              No matching tasks, templates, or commands.
+            </p>
+          ) : (
+            <ul role="listbox" className="space-y-1">
+              {filteredItems.map((item, idx) => {
+                const Icon = item.icon;
+                const active = idx === selectedIndex;
+
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onMouseEnter={() => setSelectedIndex(idx)}
+                      onClick={() => item.run()}
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
+                        active ? 'bg-indigo-50 text-indigo-950' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                            active
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            {item.dotClass && (
+                              <span className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`} />
+                            )}
+                            <span className="truncate text-xs font-semibold sm:text-[13px]">
+                              {item.title}
+                            </span>
+                          </div>
+                          <p className="truncate text-[11px] text-slate-500">
+                            {item.group} · {item.subtitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      {item.shortcut ? (
+                        <kbd className="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                          {item.shortcut}
+                        </kbd>
+                      ) : active ? (
+                        <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* Footer Hints */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-4 py-2 text-[11px] text-slate-500">
+          <div className="flex items-center gap-3">
+            <span>
+              <strong className="font-semibold text-slate-700">↑↓</strong> Navigate
+            </span>
+            <span>
+              <strong className="font-semibold text-slate-700">Enter</strong> Run
+            </span>
+            <span>
+              <strong className="font-semibold text-slate-700">Esc</strong> Close
+            </span>
+          </div>
+          <span>Shortcuts: N New · I Inbox · 1/2/3 Views</span>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}

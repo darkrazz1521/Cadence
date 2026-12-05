@@ -22,12 +22,22 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false,
     },
+    weeklyCategoryGoals: {
+      type: Map,
+      of: Number,
+      default: () => ({}),
+    },
   },
   {
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
         ret.id = ret._id.toString();
+        if (ret.weeklyCategoryGoals instanceof Map) {
+          ret.weeklyCategoryGoals = Object.fromEntries(ret.weeklyCategoryGoals);
+        } else if (!ret.weeklyCategoryGoals || typeof ret.weeklyCategoryGoals !== 'object') {
+          ret.weeklyCategoryGoals = {};
+        }
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;

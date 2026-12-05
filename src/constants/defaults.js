@@ -1,6 +1,7 @@
 export const STORAGE_KEYS = {
   TASKS: 'cadence_tasks_v1',
   TEMPLATES: 'cadence_templates_v1',
+  GOALS: 'cadence_goals_v1',
   SCRATCHPAD: 'cadence_scratchpad_v1',
   ROLLOVER_DISMISSED_DATE: 'cadence_rollover_dismissed_date_v1',
   ACTIVE_SESSION: 'cadence_active_session_v1',

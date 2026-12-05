@@ -264,4 +264,41 @@ export const storageService = {
       totalInTemplate: data.totalInTemplate || 0,
     };
   },
+
+  // --- Phase 7: Analytics & Weekly Category Goals ---
+  loadLocalGoals() {
+    const parsed = safeParse(safeGetItem(STORAGE_KEYS.GOALS), {});
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      const hours = Number(val);
+      if (key && Number.isFinite(hours) && hours > 0) {
+        result[key] = Math.round(hours * 10) / 10;
+      }
+    }
+    return result;
+  },
+
+  saveLocalGoals(goals) {
+    safeSetItem(STORAGE_KEYS.GOALS, JSON.stringify(goals || {}));
+  },
+
+  async fetchCloudAnalytics(days = 90, todayKey) {
+    const params = new URLSearchParams({ days: String(days) });
+    if (todayKey) params.set('today', todayKey);
+    return apiRequest(`/api/tasks/analytics?${params.toString()}`);
+  },
+
+  async fetchCloudGoals() {
+    const data = await apiRequest('/api/goals');
+    return data.goals || {};
+  },
+
+  async updateCloudGoals(goals) {
+    const data = await apiRequest('/api/goals', {
+      method: 'PUT',
+      body: { goals },
+    });
+    return data.goals || {};
+  },
 };

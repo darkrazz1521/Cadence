@@ -1,6 +1,11 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { Task } from '../models/Task.js';
+import {
+  buildTaskAnalytics,
+  getMondayOfWeekKey,
+  shiftDateKeyUtc,
+} from '../utils/analytics.js';
 import { doesRecurrenceMatchDate, shiftDateByKeyDelta } from '../utils/recurrence.js';
 
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -506,6 +511,43 @@ export async function rolloverTasks(req, res, next) {
     }
 
     return res.status(200).json({ updatedTasks });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function getTaskAnalytics(req, res, next) {
+  try {
+    const rawDays = req.query.days;
+    let days = 90;
+    if (rawDays !== undefined) {
+      const parsedDays = Number(rawDays);
+      if (!Number.isInteger(parsedDays) || parsedDays < 7 || parsedDays > 365) {
+        return res
+          .status(400)
+          .json({ error: 'days query parameter must be an integer between 7 and 365.' });
+      }
+      days = parsedDays;
+    }
+
+    const rawToday = typeof req.query.today === 'string' ? req.query.today.trim() : '';
+    const todayKey = rawToday || getLocalDateKeyFallback(new Date());
+    if (!DATE_KEY_REGEX.test(todayKey)) {
+      return res.status(400).json({ error: 'today query parameter must use YYYY-MM-DD format.' });
+    }
+
+    const startDateKey = shiftDateKeyUtc(todayKey, -(days - 1));
+    const weekStartKey = getMondayOfWeekKey(todayKey);
+    const queryStartKey = startDateKey <= weekStartKey ? startDateKey : weekStartKey;
+
+    const tasks = await Task.find({
+      userId: req.user._id,
+      isInbox: { $ne: true },
+      dateKey: { $gte: queryStartKey, $lte: todayKey },
+    }).lean();
+
+    const analytics = buildTaskAnalytics(tasks, { days, todayKey });
+    return res.status(200).json(analytics);
   } catch (err) {
     return next(err);
   }

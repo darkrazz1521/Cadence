@@ -33,6 +33,7 @@ import {
   stopAmbientSound,
 } from '../../services/audioService';
 import { useTaskStore } from '../../store/useTaskStore';
+import { LinkifiedText } from '../common/LinkifiedText';
 import { calculateTaskProgress } from '../../utils/taskUtils';
 import {
   formatActualSeconds,
@@ -331,7 +332,9 @@ export function FocusModeOverlay({ timerState }) {
             {activeTask.title}
           </h1>
           {activeTask.description && (
-            <p className="mt-1.5 text-sm text-slate-500">{activeTask.description}</p>
+            <p className="mt-1.5 text-sm text-slate-500">
+              <LinkifiedText text={activeTask.description} />
+            </p>
           )}
         </div>
 

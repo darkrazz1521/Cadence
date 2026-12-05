@@ -12,6 +12,7 @@ import {
 import { getCategoryStyle } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
 import { computeDailyAnalytics } from '../../utils/analyticsUtils';
+import { WeeklyTrendsPanel } from './WeeklyTrendsPanel';
 import { calculateTaskProgress, getStatusMeta } from '../../utils/taskUtils';
 import {
   formatActualSeconds,
@@ -25,6 +26,8 @@ export function DayEndSummary({ onEditTask }) {
   const selectedDate = useTaskStore((s) => s.selectedDate);
   const use12Hour = useTaskStore((s) => s.preferences.use12Hour);
   const startFocus = useTaskStore((s) => s.startFocus);
+  const summaryTab = useTaskStore((s) => s.summaryTab);
+  const setSummaryTab = useTaskStore((s) => s.setSummaryTab);
 
   const dateTasks = useMemo(
     () => tasks.filter((t) => t.dateKey === selectedDate),
@@ -59,14 +62,57 @@ export function DayEndSummary({ onEditTask }) {
           </div>
           <div>
             <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900 sm:text-lg">
-              Day-End Summary & Analytics
+              {summaryTab === 'trends'
+                ? 'Weekly Analytics & Focus Trends'
+                : 'Day-End Summary & Analytics'}
             </h2>
             <p className="text-xs text-slate-500">
-              Planned vs. actual execution report for {heading.relative} ({heading.full})
+              {summaryTab === 'trends'
+                ? '90-day focus heatmap, 7-day execution comparison, estimation accuracy & category goals'
+                : `Planned vs. actual execution report for ${heading.relative} (${heading.full})`}
             </p>
           </div>
         </div>
+
+        {/* Today vs Weekly & Trends Toggle */}
+        <div
+          role="tablist"
+          aria-label="Analytics view mode"
+          className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={summaryTab === 'today'}
+            onClick={() => setSummaryTab('today')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              summaryTab === 'today'
+                ? 'bg-indigo-50 text-indigo-700'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Today&apos;s Summary
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={summaryTab === 'trends'}
+            onClick={() => setSummaryTab('trends')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              summaryTab === 'trends'
+                ? 'bg-indigo-50 text-indigo-700'
+                : 'text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Weekly &amp; Trends
+          </button>
+        </div>
       </div>
+
+      {summaryTab === 'trends' ? (
+        <WeeklyTrendsPanel />
+      ) : (
+        <div className="space-y-6">
 
       {/* Top KPI Grid (FR-17) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -309,6 +355,8 @@ export function DayEndSummary({ onEditTask }) {
           )}
         </section>
       </div>
+        </div>
+      )}
     </div>
   );
 }

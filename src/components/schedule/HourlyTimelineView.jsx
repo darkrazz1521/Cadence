@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Download,
   Pencil,
   Play,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { getCategoryStyle } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
+import { downloadDailyIcs } from '../../utils/calendarExportUtils';
 import { calculateTaskProgress } from '../../utils/taskUtils';
 import { BrainDumpPanel } from '../inbox/BrainDumpPanel';
 import {
@@ -179,9 +181,28 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
           )}
         </div>
 
-        <p className="text-xs text-slate-500">
-          Click any open hour row to schedule, or drag an Inbox item onto the timeline.
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="hidden text-xs text-slate-500 lg:block">
+            Click any open hour row to schedule, or drag an Inbox item onto the timeline.
+          </p>
+
+          <button
+            type="button"
+            disabled={scheduledTasks.length === 0}
+            onClick={() => downloadDailyIcs(dateTasks, selectedDate)}
+            title={
+              scheduledTasks.length === 0
+                ? 'Schedule at least one timed block on this date to export .ics'
+                : `Export ${scheduledTasks.length} scheduled block${
+                    scheduledTasks.length === 1 ? '' : 's'
+                  } as .ics calendar file`
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Download className="h-3.5 w-3.5 text-indigo-600" />
+            <span>Export Day (.ics)</span>
+          </button>
+        </div>
       </div>
 
       {/* Active Pick-Slot Banner for Inbox Assignment */}

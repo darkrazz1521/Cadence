@@ -21,6 +21,7 @@ import {
   Maximize2,
   Pause,
   Play,
+  Search,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ export function TopHeader({ timerState }) {
   const inboxTasks = useTaskStore((s) => s.inboxTasks);
   const setInboxOpen = useTaskStore((s) => s.setInboxOpen);
   const setTemplatesOpen = useTaskStore((s) => s.setTemplatesOpen);
+  const setCommandPaletteOpen = useTaskStore((s) => s.setCommandPaletteOpen);
   const preferences = useTaskStore((s) => s.preferences);
   const isLoadingTasks = useTaskStore((s) => s.isLoadingTasks);
   const isSyncing = useTaskStore((s) => s.isSyncing);
@@ -373,6 +375,19 @@ export function TopHeader({ timerState }) {
           >
             <Bookmark className="h-3.5 w-3.5 text-indigo-500" />
             <span>Routines</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+            title="Open Command Palette (Ctrl+K or Cmd+K)"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            <Search className="h-3.5 w-3.5 text-indigo-500" />
+            <span className="hidden md:inline">Command</span>
+            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">
+              Ctrl+K
+            </kbd>
           </button>
 
           {canInstall && (

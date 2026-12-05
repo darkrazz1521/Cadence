@@ -3,6 +3,7 @@ import {
   bulkImportTasks,
   createTask,
   deleteTask,
+  getTaskAnalytics,
   getTasks,
   rolloverTasks,
   updateTask,
@@ -14,6 +15,7 @@ const router = Router();
 router.use(authMiddleware);
 
 router.get('/', getTasks);
+router.get('/analytics', getTaskAnalytics);
 router.post('/', createTask);
 router.post('/bulk', bulkImportTasks);
 router.post('/rollover', rolloverTasks);

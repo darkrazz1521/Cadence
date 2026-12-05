@@ -17,10 +17,12 @@ import {
   RECURRENCE_OPTIONS,
 } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
+import { parseQuickAddInput } from '../../utils/quickAddParser';
 import {
   combineDateAndTimeToIso,
   findOverlappingTasks,
   formatDuration,
+  formatTimeDisplay,
   formatTimeRange,
   hhmmToMinutes,
   minutesToHHMM,
@@ -91,6 +93,8 @@ export function TaskComposer({ inputRef }) {
     return combineDateAndTimeToIso(selectedDate, startHHMM);
   }, [scheduleMode, timeValidation.valid, selectedDate, startHHMM]);
 
+  const parsedQuickAdd = useMemo(() => parseQuickAddInput(title), [title]);
+
   const candidateEndIso = useMemo(() => {
     if (scheduleMode !== 'window' || !timeValidation.valid) return null;
     return combineDateAndTimeToIso(selectedDate, endHHMM);
@@ -151,25 +155,48 @@ export function TaskComposer({ inputRef }) {
     if (e && typeof e.preventDefault === 'function') {
       e.preventDefault();
     }
-    const cleanTitle = title.trim();
+    const cleanTitle = (parsedQuickAdd.hasTokens ? parsedQuickAdd.cleanTitle : title).trim();
     if (!cleanTitle) return;
-    if (scheduleMode === 'window' && !timeValidation.valid) return;
+    if (scheduleMode === 'window' && !parsedQuickAdd.startHHMM && !timeValidation.valid) return;
 
     const finalSubtasks = subtaskInput.trim()
       ? [...draftSubtasks, subtaskInput.trim()]
       : draftSubtasks;
 
+    const resolvedCategory = parsedQuickAdd.category || category;
+    let resolvedDuration =
+      parsedQuickAdd.durationMinutes ||
+      (scheduleMode === 'window' && timeValidation.durationMinutes
+        ? timeValidation.durationMinutes
+        : durationMinutes);
+
+    let resolvedStartIso = scheduleMode === 'window' ? candidateStartIso : null;
+    let resolvedEndIso = scheduleMode === 'window' ? candidateEndIso : null;
+
+    if (parsedQuickAdd.startHHMM) {
+      const startMins = hhmmToMinutes(parsedQuickAdd.startHHMM);
+      const endMins = Math.min(23 * 60 + 59, startMins + resolvedDuration);
+      resolvedDuration = Math.max(1, endMins - startMins);
+      resolvedStartIso = combineDateAndTimeToIso(selectedDate, parsedQuickAdd.startHHMM);
+      resolvedEndIso = combineDateAndTimeToIso(selectedDate, minutesToHHMM(endMins));
+    } else if (parsedQuickAdd.durationMinutes && scheduleMode === 'window') {
+      const startMins = hhmmToMinutes(startHHMM);
+      if (startMins !== null) {
+        const endMins = Math.min(23 * 60 + 59, startMins + resolvedDuration);
+        resolvedDuration = Math.max(1, endMins - startMins);
+        resolvedStartIso = combineDateAndTimeToIso(selectedDate, startHHMM);
+        resolvedEndIso = combineDateAndTimeToIso(selectedDate, minutesToHHMM(endMins));
+      }
+    }
+
     addTask({
       title: cleanTitle,
       description,
-      category,
+      category: resolvedCategory,
       dateKey: selectedDate,
-      scheduledStart: scheduleMode === 'window' ? candidateStartIso : null,
-      scheduledEnd: scheduleMode === 'window' ? candidateEndIso : null,
-      durationMinutes:
-        scheduleMode === 'window' && timeValidation.durationMinutes
-          ? timeValidation.durationMinutes
-          : durationMinutes,
+      scheduledStart: resolvedStartIso,
+      scheduledEnd: resolvedEndIso,
+      durationMinutes: resolvedDuration,
       recurrence,
       subtasks: finalSubtasks,
     });
@@ -208,7 +235,7 @@ export function TaskComposer({ inputRef }) {
                   handleSubmit();
                 }
               }}
-              placeholder="Add a task or time block (e.g., DBMS Revision, API Integration)..."
+              placeholder="Add a task or try shorthand (e.g. DSA Practice 5pm 60m #study)..."
               className="w-full min-w-0 bg-transparent text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none sm:text-[15px]"
             />
           </div>
@@ -252,13 +279,48 @@ export function TaskComposer({ inputRef }) {
             <button
               type="button"
               onClick={handleSubmit}
-              disabled={!title.trim() || (scheduleMode === 'window' && !timeValidation.valid)}
+              disabled={
+                !title.trim() ||
+                (scheduleMode === 'window' && !parsedQuickAdd.startHHMM && !timeValidation.valid)
+              }
               className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none sm:text-sm"
             >
               <span>Add Block</span>
             </button>
           </div>
         </div>
+
+        {/* Live Smart Quick-Add Preview Badge */}
+        {parsedQuickAdd.hasTokens && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-1.5 text-[11px] text-indigo-900">
+            <span className="inline-flex items-center gap-1 font-semibold text-indigo-700">
+              <Sparkles className="h-3 w-3" />
+              Smart Add:
+            </span>
+            <span className="font-semibold text-slate-900">
+              &ldquo;{parsedQuickAdd.cleanTitle}&rdquo;
+            </span>
+            {parsedQuickAdd.startHHMM && (
+              <span className="rounded-md bg-white px-2 py-0.5 font-medium text-indigo-700 shadow-2xs">
+                {formatTimeDisplay(
+                  combineDateAndTimeToIso(selectedDate, parsedQuickAdd.startHHMM),
+                  use12Hour
+                )}
+              </span>
+            )}
+            {parsedQuickAdd.durationMinutes && (
+              <span className="rounded-md bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs">
+                {formatDuration(parsedQuickAdd.durationMinutes)}
+              </span>
+            )}
+            {parsedQuickAdd.category && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs">
+                <Tag className="h-2.5 w-2.5 text-indigo-500" />
+                {parsedQuickAdd.category}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Expanded Options: Description, Category, Time-Block Picker, Inline Sub-tasks */}
         <AnimatePresence initial={false}>

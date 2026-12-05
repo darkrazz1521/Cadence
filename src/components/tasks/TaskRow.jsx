@@ -23,6 +23,7 @@ import {
   formatDuration,
   formatTimeRange,
 } from '../../utils/timeUtils';
+import { LinkifiedText } from '../common/LinkifiedText';
 import { SubtaskList } from './SubtaskList';
 
 export function TaskRow({ task, overlaps = [], onEdit }) {
@@ -123,7 +124,7 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
             {/* Optional Description */}
             {task.description && (
               <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-[13px]">
-                {task.description}
+                <LinkifiedText text={task.description} />
               </p>
             )}
 

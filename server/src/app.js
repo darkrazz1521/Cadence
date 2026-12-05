@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middleware/errorMiddleware.js';
 import { sanitizeMiddleware } from './middleware/sanitizeMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
+import goalRoutes from './routes/goalRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
 import templateRoutes from './routes/templateRoutes.js';
 
@@ -46,6 +47,7 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/goals', goalRoutes);
   app.use('/api/tasks', taskRoutes);
   app.use('/api/templates', templateRoutes);
 
