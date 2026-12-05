@@ -19,11 +19,13 @@ import {
   LogIn,
   LogOut,
   Maximize2,
+  Moon,
   Pause,
   Play,
   Search,
   Volume2,
   VolumeX,
+  WifiOff,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
@@ -55,6 +57,11 @@ export function TopHeader({ timerState }) {
   const setInboxOpen = useTaskStore((s) => s.setInboxOpen);
   const setTemplatesOpen = useTaskStore((s) => s.setTemplatesOpen);
   const setCommandPaletteOpen = useTaskStore((s) => s.setCommandPaletteOpen);
+  const setShutdownOpen = useTaskStore((s) => s.setShutdownOpen);
+  const isOnline = useTaskStore((s) => s.isOnline);
+  const offlineQueueCount = useTaskStore((s) => s.offlineQueueCount);
+  const isFlushingOffline = useTaskStore((s) => s.isFlushingOffline);
+  const flushOfflineQueue = useTaskStore((s) => s.flushOfflineQueue);
   const preferences = useTaskStore((s) => s.preferences);
   const isLoadingTasks = useTaskStore((s) => s.isLoadingTasks);
   const isSyncing = useTaskStore((s) => s.isSyncing);
@@ -390,6 +397,16 @@ export function TopHeader({ timerState }) {
             </kbd>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setShutdownOpen(true)}
+            title="Guided End-of-Day Shutdown & Reflection"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            <Moon className="h-3.5 w-3.5 text-indigo-500" />
+            <span className="hidden sm:inline">Shutdown</span>
+          </button>
+
           {canInstall && (
             <button
               type="button"
@@ -428,25 +445,50 @@ export function TopHeader({ timerState }) {
             </span>
           </div>
 
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-              isAuthenticated
-                ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700'
-                : 'border-slate-200/80 bg-white text-slate-500'
-            }`}
-          >
-            {isAuthenticated ? (
-              <>
+          {isAuthenticated ? (
+            !isOnline || offlineQueueCount > 0 || isFlushingOffline ? (
+              <button
+                type="button"
+                onClick={() => isOnline && flushOfflineQueue()}
+                title={
+                  !isOnline
+                    ? 'You are offline. Changes are saved locally and will sync automatically when reconnected.'
+                    : 'Click to sync queued offline changes now'
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                  !isOnline
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                }`}
+              >
+                {!isOnline ? (
+                  <>
+                    <WifiOff className="h-3 w-3" />
+                    <span>
+                      {offlineQueueCount > 0
+                        ? `Offline — ${offlineQueueCount} queued`
+                        : 'Offline'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <span>Syncing {offlineQueueCount} queued...</span>
+                  </>
+                )}
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
                 <Cloud className="h-3 w-3" />
                 <span>{isSyncing ? 'Syncing...' : 'Cloud Synced'}</span>
-              </>
-            ) : (
-              <>
-                <HardDrive className="h-3 w-3" />
-                <span>Guest (Local)</span>
-              </>
-            )}
-          </span>
+              </span>
+            )
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
+              <HardDrive className="h-3 w-3" />
+              <span>Guest (Local)</span>
+            </span>
+          )}
         </div>
       </div>
     </header>

@@ -1,23 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
+  Calendar,
   CalendarClock,
   CheckCircle2,
   Clock,
   Download,
+  Lock,
   Pencil,
   Play,
   Plus,
   Sparkles,
+  Wand2,
   X,
 } from 'lucide-react';
 import { getCategoryStyle } from '../../constants/defaults';
+import { useAuthStore } from '../../store/useAuthStore';
 import { useTaskStore } from '../../store/useTaskStore';
 import { downloadDailyIcs } from '../../utils/calendarExportUtils';
-import { calculateTaskProgress } from '../../utils/taskUtils';
+import { calculateTaskProgress, getPriorityMeta } from '../../utils/taskUtils';
 import { BrainDumpPanel } from '../inbox/BrainDumpPanel';
+import { WeeklyGridView } from './WeeklyGridView';
 import {
+  combineDateAndTimeToIso,
   findTimelineFreeGaps,
   formatDuration,
   formatHourLabel,
@@ -31,20 +37,44 @@ import {
 } from '../../utils/timeUtils';
 
 const HOUR_HEIGHT_PX = 68;
+const SNAP_MINUTES = 15;
+
+function snapToIncrement(mins, increment = SNAP_MINUTES) {
+  return Math.round(mins / increment) * increment;
+}
 
 export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const tasks = useTaskStore((s) => s.tasks);
   const inboxTasks = useTaskStore((s) => s.inboxTasks);
   const selectedDate = useTaskStore((s) => s.selectedDate);
+  const timelineMode = useTaskStore((s) => s.timelineMode);
+  const setTimelineMode = useTaskStore((s) => s.setTimelineMode);
   const use12Hour = useTaskStore((s) => s.preferences.use12Hour);
   const activeSession = useTaskStore((s) => s.activeSession);
   const pendingInboxAssignId = useTaskStore((s) => s.pendingInboxAssignId);
   const setPendingInboxAssignId = useTaskStore((s) => s.setPendingInboxAssignId);
   const scheduleInboxItem = useTaskStore((s) => s.scheduleInboxItem);
+  const updateTask = useTaskStore((s) => s.updateTask);
   const startFocus = useTaskStore((s) => s.startFocus);
+  const setAutoPlanOpen = useTaskStore((s) => s.setAutoPlanOpen);
+  const googleCalendarStatus = useTaskStore((s) => s.googleCalendarStatus);
+  const externalBusyEvents = useTaskStore((s) => s.externalBusyEvents);
+  const connectGoogleCalendar = useTaskStore((s) => s.connectGoogleCalendar);
+  const disconnectGoogleCalendar = useTaskStore((s) => s.disconnectGoogleCalendar);
+  const loadExternalEvents = useTaskStore((s) => s.loadExternalEvents);
 
   const [now, setNow] = useState(() => new Date());
   const [dragOverHour, setDragOverHour] = useState(null);
+  const [gcalNotice, setGcalNotice] = useState(null);
+  const [activeInteraction, setActiveInteraction] = useState(null);
+  const interactionRef = useRef(null);
+
+  useEffect(() => {
+    if (isAuthenticated && googleCalendarStatus?.connected && timelineMode === 'day') {
+      loadExternalEvents({ dateKey: selectedDate });
+    }
+  }, [isAuthenticated, googleCalendarStatus?.connected, selectedDate, timelineMode, loadExternalEvents]);
 
   const pendingInboxTask = useMemo(
     () => inboxTasks.find((t) => t.id === pendingInboxAssignId) || null,
@@ -115,6 +145,119 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
   );
   const overlapCount = positionedBlocks.filter((b) => b.hasOverlap).length;
 
+  // Google Calendar read-only busy intervals on selectedDate
+  const dayBusyBlocks = useMemo(() => {
+    const [y, m, d] = selectedDate.split('-').map(Number);
+    const dayStartMs = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+    const dayEndMs = dayStartMs + 24 * 60 * 60 * 1000;
+
+    return (externalBusyEvents || [])
+      .map((evt) => {
+        const sMs = new Date(evt.start).getTime();
+        const eMs = new Date(evt.end).getTime();
+        if (Number.isNaN(sMs) || Number.isNaN(eMs) || eMs <= dayStartMs || sMs >= dayEndMs) {
+          return null;
+        }
+        const sMins = Math.max(gridStartMins, Math.floor((Math.max(dayStartMs, sMs) - dayStartMs) / 60000));
+        const eMins = Math.min(gridEndHour * 60, Math.ceil((Math.min(dayEndMs, eMs) - dayStartMs) / 60000));
+        if (eMins <= sMins) return null;
+        return {
+          ...evt,
+          startMins: sMins,
+          endMins: eMins,
+        };
+      })
+      .filter(Boolean);
+  }, [externalBusyEvents, selectedDate, gridStartMins, gridEndHour]);
+
+  // Direct Manipulation: 15-min drag-to-reschedule & bottom-edge resize
+  const beginBlockInteraction = (e, mode, task, origStartMins, origEndMins) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.stopPropagation();
+
+    const maxGridMins = gridEndHour * 60 - 1;
+    const initial = {
+      mode,
+      taskId: task.id,
+      startClientY: e.clientY,
+      origStartMins,
+      origEndMins,
+      currentStartMins: origStartMins,
+      currentEndMins: origEndMins,
+      hasMoved: false,
+      maxGridMins,
+    };
+
+    interactionRef.current = initial;
+    setActiveInteraction(initial);
+
+    const handlePointerMove = (moveEvt) => {
+      const cur = interactionRef.current;
+      if (!cur) return;
+      const deltaY = moveEvt.clientY - cur.startClientY;
+      if (!cur.hasMoved && Math.abs(deltaY) < 4) return;
+
+      const deltaMins = (deltaY / HOUR_HEIGHT_PX) * 60;
+      let nextStart = cur.origStartMins;
+      let nextEnd = cur.origEndMins;
+      const origDuration = Math.max(SNAP_MINUTES, cur.origEndMins - cur.origStartMins);
+
+      if (cur.mode === 'move') {
+        const maxStart = Math.max(gridStartMins, cur.maxGridMins - origDuration);
+        nextStart = Math.max(
+          gridStartMins,
+          Math.min(maxStart, snapToIncrement(cur.origStartMins + deltaMins))
+        );
+        nextEnd = Math.min(cur.maxGridMins, nextStart + origDuration);
+      } else {
+        nextEnd = Math.max(
+          cur.origStartMins + SNAP_MINUTES,
+          Math.min(cur.maxGridMins, snapToIncrement(cur.origEndMins + deltaMins))
+        );
+      }
+
+      const nextState = {
+        ...cur,
+        hasMoved: true,
+        currentStartMins: nextStart,
+        currentEndMins: nextEnd,
+      };
+      interactionRef.current = nextState;
+      setActiveInteraction(nextState);
+    };
+
+    const handlePointerUp = () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+
+      const final = interactionRef.current;
+      interactionRef.current = null;
+      setActiveInteraction(null);
+
+      if (
+        final &&
+        final.hasMoved &&
+        (final.currentStartMins !== final.origStartMins ||
+          final.currentEndMins !== final.origEndMins)
+      ) {
+        const startHHMM = minutesToHHMM(final.currentStartMins);
+        const endHHMM = minutesToHHMM(final.currentEndMins);
+        const durationMinutes = Math.max(15, final.currentEndMins - final.currentStartMins);
+        updateTask(final.taskId, {
+          dateKey: selectedDate,
+          scheduledStart: combineDateAndTimeToIso(selectedDate, startHHMM),
+          scheduledEnd: combineDateAndTimeToIso(selectedDate, endHHMM),
+          durationMinutes,
+        });
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+  };
+
   const assignInboxAtHour = (inboxId, hour) => {
     const item = inboxTasks.find((t) => t.id === inboxId);
     if (!item) return;
@@ -181,10 +324,95 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="hidden text-xs text-slate-500 lg:block">
-            Click any open hour row to schedule, or drag an Inbox item onto the timeline.
-          </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Day | Week Toggle */}
+          <div
+            role="tablist"
+            aria-label="Timeline granularity"
+            className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={timelineMode === 'day'}
+              onClick={() => setTimelineMode('day')}
+              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                timelineMode === 'day'
+                  ? 'bg-white text-indigo-700 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Day
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={timelineMode === 'week'}
+              onClick={() => setTimelineMode('week')}
+              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                timelineMode === 'week'
+                  ? 'bg-white text-indigo-700 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Week
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setAutoPlanOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+          >
+            <Wand2 className="h-3.5 w-3.5" />
+            <span>Auto-Plan My Day</span>
+          </button>
+
+          {/* Google Calendar Integration Status Pill */}
+          {isAuthenticated ? (
+            googleCalendarStatus?.configured ? (
+              googleCalendarStatus.connected ? (
+                <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                  <Calendar className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="max-w-[140px] truncate">
+                    GCal: {googleCalendarStatus.email || 'Connected'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={disconnectGoogleCalendar}
+                    className="ml-1 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:text-rose-700"
+                  >
+                    Disconnect
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await connectGoogleCalendar();
+                    if (!res?.ok && res?.error) setGcalNotice(res.error);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+                >
+                  <Calendar className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>Connect Google Calendar</span>
+                </button>
+              )
+            ) : (
+              <span
+                title="Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET & GOOGLE_REDIRECT_URI in server/.env to enable read-only Busy blocks"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500"
+              >
+                <Calendar className="h-3 w-3 text-slate-400" />
+                <span>Configure Google Calendar in .env</span>
+              </span>
+            )
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500">
+              <Calendar className="h-3 w-3 text-slate-400" />
+              <span>GCal: Sign in to connect</span>
+            </span>
+          )}
 
           <button
             type="button"
@@ -204,6 +432,20 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
           </button>
         </div>
       </div>
+
+      {gcalNotice && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
+          <span>{gcalNotice}</span>
+          <button type="button" onClick={() => setGcalNotice(null)} aria-label="Dismiss notice">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {timelineMode === 'week' ? (
+        <WeeklyGridView onEditTask={onEditTask} onScheduleAtSlot={onScheduleAtSlot} />
+      ) : (
+        <>
 
       {/* Active Pick-Slot Banner for Inbox Assignment */}
       {pendingInboxTask && (
@@ -338,43 +580,91 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                   );
                 })}
 
-              {/* Proportional Scheduled Blocks */}
+              {/* Google Calendar Read-Only Busy Blocks */}
+              {dayBusyBlocks.map((evt) => {
+                const topPx = ((evt.startMins - gridStartMins) / 60) * HOUR_HEIGHT_PX + 2;
+                const heightPx = Math.max(
+                  26,
+                  ((evt.endMins - evt.startMins) / 60) * HOUR_HEIGHT_PX - 4
+                );
+                return (
+                  <div
+                    key={evt.id}
+                    aria-readonly="true"
+                    style={{ top: `${topPx}px`, height: `${heightPx}px` }}
+                    className="pointer-events-none absolute left-1.5 right-1.5 z-10 flex items-center justify-between gap-2 overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-100/85 px-3 py-1 text-xs text-slate-600"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5 font-semibold">
+                      <Lock className="h-3 w-3 shrink-0 text-slate-400" />
+                      <span className="truncate">{evt.summary}</span>
+                    </div>
+                    <span className="shrink-0 text-[10px] text-slate-500 tabular-nums">
+                      {formatTimeRange(evt.start, evt.end, use12Hour)}
+                    </span>
+                  </div>
+                );
+              })}
+
+              {/* Proportional Scheduled Blocks (Drag-to-Reschedule + Bottom-Edge Resize) */}
               {positionedBlocks.map((item) => {
-                const { task, startMins, endMins, colIndex, totalCols, hasOverlap } = item;
+                const { task, colIndex, totalCols, hasOverlap } = item;
+                const isDraggingThis = activeInteraction?.taskId === task.id;
+                const startMins = isDraggingThis
+                  ? activeInteraction.currentStartMins
+                  : item.startMins;
+                const endMins = isDraggingThis ? activeInteraction.currentEndMins : item.endMins;
+
                 const topPx = ((startMins - gridStartMins) / 60) * HOUR_HEIGHT_PX + 2;
                 const heightPx = Math.max(
-                  34,
+                  26,
                   ((endMins - startMins) / 60) * HOUR_HEIGHT_PX - 4
                 );
                 const widthPct = 100 / totalCols;
                 const leftPct = colIndex * widthPct;
 
                 const catStyle = getCategoryStyle(task.category);
+                const priMeta = getPriorityMeta(task.priority);
                 const progress = calculateTaskProgress(task);
                 const isCompleted = task.status === 'completed';
                 const isFocused = activeSession?.taskId === task.id;
                 const isCompact = heightPx < 54;
 
+                const previewStartIso = isDraggingThis
+                  ? combineDateAndTimeToIso(selectedDate, minutesToHHMM(startMins))
+                  : task.scheduledStart;
+                const previewEndIso = isDraggingThis
+                  ? combineDateAndTimeToIso(selectedDate, minutesToHHMM(endMins))
+                  : task.scheduledEnd;
+                const previewDuration = isDraggingThis
+                  ? Math.max(15, endMins - startMins)
+                  : task.durationMinutes;
+
                 return (
                   <motion.div
                     key={task.id}
-                    layout="position"
+                    data-timeline-block={task.id}
+                    layout={!isDraggingThis ? 'position' : false}
                     initial={{ opacity: 0, scale: 0.98 }}
                     animate={{ opacity: 1, scale: 1 }}
+                    onPointerDown={(e) =>
+                      beginBlockInteraction(e, 'move', task, item.startMins, item.endMins)
+                    }
                     style={{
                       top: `${topPx}px`,
                       height: `${heightPx}px`,
                       left: `calc(${leftPct}% + 6px)`,
                       width: `calc(${widthPct}% - 12px)`,
                     }}
-                    className={`group absolute z-20 flex flex-col justify-between overflow-hidden rounded-xl border px-3 py-1.5 shadow-2xs transition ${
-                      isFocused
-                        ? 'border-indigo-400 bg-indigo-50/95 ring-2 ring-indigo-500/15'
+                    className={`group absolute flex select-none flex-col justify-between overflow-hidden rounded-xl border px-3 py-1.5 shadow-2xs touch-none ${
+                      isDraggingThis
+                        ? 'z-30 cursor-grabbing border-indigo-500 bg-indigo-50/95 ring-2 ring-indigo-500/25 shadow-lg'
+                        : isFocused
+                        ? 'z-20 cursor-grab border-indigo-400 bg-indigo-50/95 ring-2 ring-indigo-500/15 transition'
                         : hasOverlap
-                        ? 'border-amber-300 bg-amber-50/90'
+                        ? 'z-20 cursor-grab border-amber-300 bg-amber-50/90 transition'
                         : isCompleted
-                        ? 'border-emerald-200 bg-emerald-50/75 opacity-85'
-                        : 'border-slate-200 bg-white/95 hover:border-indigo-300 hover:shadow-sm'
+                        ? 'z-20 cursor-grab border-emerald-200 bg-emerald-50/75 opacity-85 transition'
+                        : 'z-20 cursor-grab border-slate-200 bg-white/95 transition hover:border-indigo-300 hover:shadow-sm'
                     }`}
                   >
                     {/* Left Category Color Accent */}
@@ -387,6 +677,13 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                     <div className="flex items-start justify-between gap-2 pl-1.5">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
+                          {task.priority === 'p1' && (
+                            <span
+                              className={`shrink-0 rounded border px-1 py-0.2 text-[9px] font-bold ${priMeta.badgeClass}`}
+                            >
+                              P1
+                            </span>
+                          )}
                           <p
                             className={`truncate text-xs font-semibold sm:text-[13px] ${
                               isCompleted ? 'text-slate-500 line-through' : 'text-slate-900'
@@ -394,7 +691,7 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                           >
                             {task.title}
                           </p>
-                          {hasOverlap && (
+                          {hasOverlap && !isDraggingThis && (
                             <AlertTriangle
                               className="h-3.5 w-3.5 shrink-0 text-amber-600"
                               title="Overlapping time block"
@@ -402,15 +699,15 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                           )}
                         </div>
 
-                        {!isCompact && (
+                        {(!isCompact || isDraggingThis) && (
                           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 tabular-nums">
-                            <span>
-                              {formatTimeRange(task.scheduledStart, task.scheduledEnd, use12Hour)}
+                            <span className={isDraggingThis ? 'font-semibold text-indigo-700' : ''}>
+                              {formatTimeRange(previewStartIso, previewEndIso, use12Hour)}
                             </span>
                             <span className="font-semibold text-indigo-600">
-                              {formatDuration(task.durationMinutes)}
+                              {formatDuration(previewDuration)}
                             </span>
-                            {progress.hasSubtasks && (
+                            {progress.hasSubtasks && !isDraggingThis && (
                               <span>
                                 · {progress.completed}/{progress.total} steps
                               </span>
@@ -419,7 +716,10 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                         )}
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div
+                        className="flex shrink-0 items-center gap-1"
+                        onPointerDown={(e) => e.stopPropagation()}
+                      >
                         {isCompleted ? (
                           <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                         ) : (
@@ -463,6 +763,20 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                         </div>
                       </div>
                     )}
+
+                    {/* Bottom-Edge 15-Minute Resize Handle */}
+                    <div
+                      role="separator"
+                      aria-label={`Resize duration of ${task.title}`}
+                      data-resize-handle={task.id}
+                      onPointerDown={(e) =>
+                        beginBlockInteraction(e, 'resize', task, item.startMins, item.endMins)
+                      }
+                      title="Drag bottom edge to resize duration (15m steps)"
+                      className="absolute inset-x-0 bottom-0 flex h-2.5 cursor-ns-resize items-center justify-center bg-transparent transition hover:bg-indigo-50/70"
+                    >
+                      <span className="h-0.5 w-8 rounded-full bg-slate-300/80 transition group-hover:bg-indigo-400" />
+                    </div>
                   </motion.div>
                 );
               })}
@@ -558,6 +872,8 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

@@ -7,12 +7,15 @@ import {
   CalendarPlus,
   CheckCircle2,
   CornerDownLeft,
+  Download,
   Inbox,
   LayoutGrid,
+  Moon,
   Play,
   Plus,
   Search,
   TrendingUp,
+  Wand2,
   X,
 } from 'lucide-react';
 import { getCategoryStyle } from '../../constants/defaults';
@@ -35,6 +38,9 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
   const setSummaryTab = useTaskStore((s) => s.setSummaryTab);
   const setInboxOpen = useTaskStore((s) => s.setInboxOpen);
   const setTemplatesOpen = useTaskStore((s) => s.setTemplatesOpen);
+  const setAutoPlanOpen = useTaskStore((s) => s.setAutoPlanOpen);
+  const setShutdownOpen = useTaskStore((s) => s.setShutdownOpen);
+  const exportAllBackup = useTaskStore((s) => s.exportAllBackup);
   const startFocus = useTaskStore((s) => s.startFocus);
   const applyTemplate = useTaskStore((s) => s.applyTemplate);
 
@@ -152,6 +158,50 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
           }
         },
       },
+      {
+        id: 'act_autoplan',
+        group: 'Navigation & Actions',
+        title: 'Auto-Plan My Day',
+        subtitle: 'Fit unscheduled tasks into open timeline gaps by Priority & Energy',
+        icon: Wand2,
+        run: () => {
+          closePalette();
+          setAutoPlanOpen(true);
+        },
+      },
+      {
+        id: 'act_shutdown',
+        group: 'Navigation & Actions',
+        title: 'Start End-of-Day Shutdown Ritual',
+        subtitle: 'Review day summary, triage unfinished blocks & log reflection',
+        icon: Moon,
+        run: () => {
+          closePalette();
+          setShutdownOpen(true);
+        },
+      },
+      {
+        id: 'act_backup_json',
+        group: 'Navigation & Actions',
+        title: 'Export Full Backup (.json)',
+        subtitle: 'Download all tasks, templates, goals & daily reflections',
+        icon: Download,
+        run: async () => {
+          await exportAllBackup('json');
+          closePalette();
+        },
+      },
+      {
+        id: 'act_backup_csv',
+        group: 'Navigation & Actions',
+        title: 'Export All Tasks (.csv)',
+        subtitle: 'Download spreadsheet of tasks & logged focus seconds',
+        icon: Download,
+        run: async () => {
+          await exportAllBackup('csv');
+          closePalette();
+        },
+      },
     ];
 
     const taskItems = dateTasks.map((task) => {
@@ -211,6 +261,9 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
     setSummaryTab,
     setInboxOpen,
     setTemplatesOpen,
+    setAutoPlanOpen,
+    setShutdownOpen,
+    exportAllBackup,
     startFocus,
     applyTemplate,
     onFocusComposer,

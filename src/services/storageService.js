@@ -41,6 +41,8 @@ export function normalizeTask(task) {
     title: task.title || 'Untitled Task',
     description: task.description || '',
     category: task.category || 'Deep Work',
+    priority: task.priority || 'p2',
+    energy: task.energy || 'deep',
     status: task.status || 'pending',
     scheduledStart: isInbox ? null : task.scheduledStart || null,
     scheduledEnd: isInbox ? null : task.scheduledEnd || null,
@@ -300,5 +302,146 @@ export const storageService = {
       body: { goals },
     });
     return data.goals || {};
+  },
+
+  // --- Phase 8: Reflections, Week Range, Offline Sync Queue, Backup & Google Calendar ---
+  loadLocalReflections() {
+    const parsed = safeParse(safeGetItem(STORAGE_KEYS.REFLECTIONS), {});
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  },
+
+  saveLocalReflection(dateKey, reflection) {
+    const map = this.loadLocalReflections();
+    const record = {
+      id: `refl_${dateKey}`,
+      dateKey,
+      winOfDay: reflection.winOfDay || '',
+      completedCount: Number(reflection.completedCount) || 0,
+      plannedCount: Number(reflection.plannedCount) || 0,
+      focusedSeconds: Number(reflection.focusedSeconds) || 0,
+      updatedAt: new Date().toISOString(),
+    };
+    map[dateKey] = record;
+    safeSetItem(STORAGE_KEYS.REFLECTIONS, JSON.stringify(map));
+    return record;
+  },
+
+  async fetchCloudReflection(dateKey) {
+    const data = await apiRequest(`/api/reflections?date=${encodeURIComponent(dateKey)}`);
+    return data.reflection || null;
+  },
+
+  async fetchCloudReflections(limit = 30) {
+    const data = await apiRequest(`/api/reflections?limit=${encodeURIComponent(String(limit))}`);
+    return data.reflections || [];
+  },
+
+  async upsertCloudReflection(dateKey, payload) {
+    const data = await apiRequest(`/api/reflections/${encodeURIComponent(dateKey)}`, {
+      method: 'PUT',
+      body: payload,
+    });
+    return data.reflection;
+  },
+
+  async fetchCloudTasksRange(startDateKey, endDateKey) {
+    const params = new URLSearchParams({
+      startDate: startDateKey,
+      endDate: endDateKey,
+    });
+    const data = await apiRequest(`/api/tasks?${params.toString()}`);
+    return (data.tasks || []).map(normalizeTask);
+  },
+
+  async fetchAllCloudTasksForBackup() {
+    const data = await apiRequest('/api/tasks?includeAll=true');
+    return (data.tasks || []).map(normalizeTask);
+  },
+
+  loadOfflineQueue() {
+    const parsed = safeParse(safeGetItem(STORAGE_KEYS.OFFLINE_QUEUE), []);
+    return Array.isArray(parsed) ? parsed : [];
+  },
+
+  saveOfflineQueue(queue) {
+    safeSetItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(Array.isArray(queue) ? queue : []));
+  },
+
+  enqueueOfflineMutation(op) {
+    const queue = this.loadOfflineQueue();
+
+    if (op.type === 'update') {
+      // Coalesce into pending create if temp task hasn't been synced yet
+      const createIdx = queue.findIndex(
+        (item) => item.type === 'create' && item.tempId === op.taskId
+      );
+      if (createIdx !== -1) {
+        queue[createIdx] = {
+          ...queue[createIdx],
+          payload: { ...queue[createIdx].payload, ...op.payload },
+        };
+        this.saveOfflineQueue(queue);
+        return queue;
+      }
+
+      // Coalesce sequential updates for the same server task ID
+      const updIdx = queue.findIndex(
+        (item) => item.type === 'update' && item.taskId === op.taskId
+      );
+      if (updIdx !== -1) {
+        queue[updIdx] = {
+          ...queue[updIdx],
+          payload: { ...queue[updIdx].payload, ...op.payload },
+        };
+        this.saveOfflineQueue(queue);
+        return queue;
+      }
+    }
+
+    if (op.type === 'delete') {
+      // Cancel out pending create if deleted before coming back online
+      const hadPendingCreate = queue.some(
+        (item) => item.type === 'create' && item.tempId === op.taskId
+      );
+      const filtered = queue.filter(
+        (item) => !(item.taskId === op.taskId || item.tempId === op.taskId)
+      );
+      if (hadPendingCreate) {
+        this.saveOfflineQueue(filtered);
+        return filtered;
+      }
+      filtered.push({ ...op, queuedAt: Date.now() });
+      this.saveOfflineQueue(filtered);
+      return filtered;
+    }
+
+    queue.push({ ...op, queuedAt: Date.now() });
+    this.saveOfflineQueue(queue);
+    return queue;
+  },
+
+  async fetchGoogleStatus() {
+    return apiRequest('/api/integrations/google/status');
+  },
+
+  async fetchGoogleAuthUrl() {
+    return apiRequest('/api/integrations/google/auth-url');
+  },
+
+  async disconnectGoogleCalendar() {
+    return apiRequest('/api/integrations/google/disconnect', { method: 'POST' });
+  },
+
+  async fetchGoogleEvents({ dateKey, startDate, endDate } = {}) {
+    const params = new URLSearchParams({
+      tzOffset: String(new Date().getTimezoneOffset()),
+    });
+    if (startDate && endDate) {
+      params.set('startDate', startDate);
+      params.set('endDate', endDate);
+    } else if (dateKey) {
+      params.set('date', dateKey);
+    }
+    return apiRequest(`/api/integrations/google/events?${params.toString()}`);
   },
 };

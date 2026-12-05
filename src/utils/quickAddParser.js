@@ -13,7 +13,9 @@ const CATEGORY_TAG_MAP = {
   life: 'Personal',
 };
 
-const TAG_REGEX = /(?:^|\s)#([a-z-]+)(?=$|\s|[.,!?;:])/gi;
+const TAG_REGEX = /(?:^|\s)#([a-z0-9-]+)(?=$|\s|[.,!?;:])/gi;
+const PRIORITY_REGEX = /(?:^|\s)!(p[123])(?=$|\s|[.,!?;:])/i;
+const ENERGY_BANG_REGEX = /(?:^|\s)!(deep|light)(?=$|\s|[.,!?;:])/i;
 const DURATION_REGEX =
   /(?:^|\s)(\d+(?:\.\d+)?)\s*(hours|hour|hrs|hr|h|minutes|minute|mins|min|m)(?=$|\s|[.,!?;:])/i;
 const TIME_12H_REGEX = /(?:^|\s)@?(\d{1,2})(?::([0-5]\d))?\s*(am|pm)(?=$|\s|[.,!?;:])/i;
@@ -24,7 +26,7 @@ function pad2(n) {
 }
 
 /**
- * Parses natural shorthand tokens (e.g. "DSA Practice 5pm 60m #study") non-destructively.
+ * Parses natural shorthand tokens (e.g. "DSA Practice 5pm 60m #study !p1 !deep") non-destructively.
  */
 export function parseQuickAddInput(rawText) {
   if (typeof rawText !== 'string' || !rawText.trim()) {
@@ -34,6 +36,8 @@ export function parseQuickAddInput(rawText) {
       startHHMM: null,
       durationMinutes: null,
       category: null,
+      priority: null,
+      energy: null,
     };
   }
 
@@ -41,10 +45,39 @@ export function parseQuickAddInput(rawText) {
   let category = null;
   let durationMinutes = null;
   let startHHMM = null;
+  let priority = null;
+  let energy = null;
 
-  // 1. Category tags (#study, #engineering, #deep-work, etc.)
+  // 1. Priority (!p1, !p2, !p3) & Energy (!deep, !light) tokens
+  const priorityMatch = working.match(PRIORITY_REGEX);
+  if (priorityMatch) {
+    priority = priorityMatch[1].toLowerCase();
+    working = working.replace(priorityMatch[0], ' ');
+  }
+
+  const energyMatch = working.match(ENERGY_BANG_REGEX);
+  if (energyMatch) {
+    energy = energyMatch[1].toLowerCase();
+    working = working.replace(energyMatch[0], ' ');
+  }
+
+  // 2. Hash tags (#study, #engineering, #light, #p1, etc.)
   working = working.replace(TAG_REGEX, (fullMatch, rawTag) => {
-    const mapped = CATEGORY_TAG_MAP[rawTag.toLowerCase()];
+    const lower = rawTag.toLowerCase();
+    if (lower === 'p1' || lower === 'p2' || lower === 'p3') {
+      priority = lower;
+      return ' ';
+    }
+    if (lower === 'light') {
+      energy = 'light';
+      return ' ';
+    }
+    if (lower === 'deep') {
+      energy = energy || 'deep';
+      category = CATEGORY_TAG_MAP[lower];
+      return ' ';
+    }
+    const mapped = CATEGORY_TAG_MAP[lower];
     if (mapped) {
       category = mapped;
       return ' ';
@@ -52,7 +85,7 @@ export function parseQuickAddInput(rawText) {
     return fullMatch;
   });
 
-  // 2. Time tokens (12-hour e.g. 5pm / 5:30pm / @9am first, then 24-hour e.g. 14:00)
+  // 3. Time tokens (12-hour e.g. 5pm / 5:30pm / @9am first, then 24-hour e.g. 14:00)
   const match12h = working.match(TIME_12H_REGEX);
   if (match12h) {
     const rawHour = Number(match12h[1]);
@@ -74,7 +107,7 @@ export function parseQuickAddInput(rawText) {
     }
   }
 
-  // 3. Duration tokens (45m, 60min, 1.5h, 2hr)
+  // 4. Duration tokens (45m, 60min, 1.5h, 2hr)
   const durMatch = working.match(DURATION_REGEX);
   if (durMatch) {
     const value = Number(durMatch[1]);
@@ -87,7 +120,7 @@ export function parseQuickAddInput(rawText) {
   }
 
   const normalizedTitle = working.replace(/\s+/g, ' ').trim();
-  const hasTokens = Boolean(category || startHHMM || durationMinutes);
+  const hasTokens = Boolean(category || startHHMM || durationMinutes || priority || energy);
 
   return {
     hasTokens,
@@ -95,5 +128,7 @@ export function parseQuickAddInput(rawText) {
     startHHMM,
     durationMinutes,
     category,
+    priority,
+    energy,
   };
 }

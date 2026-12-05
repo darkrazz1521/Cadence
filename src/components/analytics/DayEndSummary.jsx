@@ -1,11 +1,14 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import {
   BarChart3,
   CheckCircle2,
   Clock,
+  Download,
   Layers,
+  Moon,
   Play,
+  Sparkles,
   Target,
   Timer,
 } from 'lucide-react';
@@ -28,6 +31,16 @@ export function DayEndSummary({ onEditTask }) {
   const startFocus = useTaskStore((s) => s.startFocus);
   const summaryTab = useTaskStore((s) => s.summaryTab);
   const setSummaryTab = useTaskStore((s) => s.setSummaryTab);
+  const reflectionsByDate = useTaskStore((s) => s.reflectionsByDate);
+  const loadReflection = useTaskStore((s) => s.loadReflection);
+  const setShutdownOpen = useTaskStore((s) => s.setShutdownOpen);
+  const exportAllBackup = useTaskStore((s) => s.exportAllBackup);
+
+  useEffect(() => {
+    loadReflection(selectedDate);
+  }, [loadReflection, selectedDate]);
+
+  const savedReflection = reflectionsByDate[selectedDate] || null;
 
   const dateTasks = useMemo(
     () => tasks.filter((t) => t.dateKey === selectedDate),
@@ -74,38 +87,70 @@ export function DayEndSummary({ onEditTask }) {
           </div>
         </div>
 
-        {/* Today vs Weekly & Trends Toggle */}
-        <div
-          role="tablist"
-          aria-label="Analytics view mode"
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1"
-        >
+        {/* Actions: Shutdown Ritual, Data Backup & Summary/Trends Toggle */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            role="tab"
-            aria-selected={summaryTab === 'today'}
-            onClick={() => setSummaryTab('today')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              summaryTab === 'today'
-                ? 'bg-indigo-50 text-indigo-700'
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
+            onClick={() => setShutdownOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
           >
-            Today&apos;s Summary
+            <Moon className="h-3.5 w-3.5" />
+            <span>End-of-Day Shutdown</span>
           </button>
+
           <button
             type="button"
-            role="tab"
-            aria-selected={summaryTab === 'trends'}
-            onClick={() => setSummaryTab('trends')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-              summaryTab === 'trends'
-                ? 'bg-indigo-50 text-indigo-700'
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
+            onClick={() => exportAllBackup('json')}
+            title="Download full JSON backup of all tasks, templates, goals & reflections"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
           >
-            Weekly &amp; Trends
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            <span>JSON</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => exportAllBackup('csv')}
+            title="Export all tasks & focus totals as CSV spreadsheet"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            <span>CSV</span>
+          </button>
+
+          {/* Today vs Weekly & Trends Toggle */}
+          <div
+            role="tablist"
+            aria-label="Analytics view mode"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={summaryTab === 'today'}
+              onClick={() => setSummaryTab('today')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                summaryTab === 'today'
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Today&apos;s Summary
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={summaryTab === 'trends'}
+              onClick={() => setSummaryTab('trends')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                summaryTab === 'trends'
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Weekly &amp; Trends
+            </button>
+          </div>
         </div>
       </div>
 
@@ -113,6 +158,32 @@ export function DayEndSummary({ onEditTask }) {
         <WeeklyTrendsPanel />
       ) : (
         <div className="space-y-6">
+
+      {/* Saved Daily Reflection Banner (Phase 8) */}
+      {savedReflection?.winOfDay && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3 sm:px-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-2xs">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+                Win of the Day · Daily Reflection
+              </div>
+              <p className="mt-0.5 text-sm font-medium text-slate-900">
+                {savedReflection.winOfDay}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShutdownOpen(true)}
+            className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+          >
+            Edit Reflection
+          </button>
+        </div>
+      )}
 
       {/* Top KPI Grid (FR-17) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

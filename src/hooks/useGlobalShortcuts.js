@@ -22,6 +22,10 @@ export function useGlobalShortcuts({
   const setInboxOpen = useTaskStore((s) => s.setInboxOpen);
   const isTemplatesOpen = useTaskStore((s) => s.isTemplatesOpen);
   const setTemplatesOpen = useTaskStore((s) => s.setTemplatesOpen);
+  const isAutoPlanOpen = useTaskStore((s) => s.isAutoPlanOpen);
+  const setAutoPlanOpen = useTaskStore((s) => s.setAutoPlanOpen);
+  const isShutdownOpen = useTaskStore((s) => s.isShutdownOpen);
+  const setShutdownOpen = useTaskStore((s) => s.setShutdownOpen);
   const setActiveView = useTaskStore((s) => s.setActiveView);
 
   const authModalOpen = useAuthStore((s) => s.authModalOpen);
@@ -43,6 +47,16 @@ export function useGlobalShortcuts({
         if (isCommandPaletteOpen) {
           e.preventDefault();
           setCommandPaletteOpen(false);
+          return;
+        }
+        if (isAutoPlanOpen) {
+          e.preventDefault();
+          setAutoPlanOpen(false);
+          return;
+        }
+        if (isShutdownOpen) {
+          e.preventDefault();
+          setShutdownOpen(false);
           return;
         }
         if (editingTask) {
@@ -73,6 +87,8 @@ export function useGlobalShortcuts({
       if (
         isFocusOverlayOpen ||
         isCommandPaletteOpen ||
+        isAutoPlanOpen ||
+        isShutdownOpen ||
         Boolean(editingTask) ||
         isTemplatesOpen ||
         authModalOpen
@@ -107,6 +123,10 @@ export function useGlobalShortcuts({
     setInboxOpen,
     isTemplatesOpen,
     setTemplatesOpen,
+    isAutoPlanOpen,
+    setAutoPlanOpen,
+    isShutdownOpen,
+    setShutdownOpen,
     setActiveView,
     authModalOpen,
     closeAuthModal,

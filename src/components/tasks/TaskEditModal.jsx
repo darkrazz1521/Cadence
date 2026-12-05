@@ -4,6 +4,8 @@ import { AlertTriangle, Clock, Repeat, Sparkles, X } from 'lucide-react';
 import {
   CATEGORY_PRESETS,
   DURATION_PRESETS,
+  ENERGY_OPTIONS,
+  PRIORITY_OPTIONS,
   RECURRENCE_OPTIONS,
 } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
@@ -27,6 +29,8 @@ export function TaskEditModal({ task, onClose }) {
   const [title, setTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description || '');
   const [category, setCategory] = useState(task.category || 'Deep Work');
+  const [priority, setPriority] = useState(task.priority || 'p2');
+  const [energy, setEnergy] = useState(task.energy || 'deep');
   const [dateKey, setDateKey] = useState(task.dateKey);
   const [recurrence, setRecurrence] = useState(task.recurrence || 'none');
   const [scheduleMode, setScheduleMode] = useState(
@@ -108,6 +112,8 @@ export function TaskEditModal({ task, onClose }) {
       title: title.trim(),
       description,
       category,
+      priority,
+      energy,
       dateKey,
       recurrence,
       scheduledStart: scheduleMode === 'window' ? candidateStartIso : null,
@@ -221,6 +227,48 @@ export function TaskEditModal({ task, onClose }) {
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <span className="block text-xs font-semibold text-slate-700">Priority</span>
+              <div className="mt-1.5 inline-flex w-full rounded-xl border border-slate-200 bg-slate-50/70 p-0.5">
+                {PRIORITY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPriority(opt.id)}
+                    className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+                      priority === opt.id
+                        ? 'bg-white text-indigo-700 shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-slate-700">Energy Level</span>
+              <div className="mt-1.5 inline-flex w-full rounded-xl border border-slate-200 bg-slate-50/70 p-0.5">
+                {ENERGY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setEnergy(opt.id)}
+                    className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
+                      energy === opt.id
+                        ? 'bg-white text-indigo-700 shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

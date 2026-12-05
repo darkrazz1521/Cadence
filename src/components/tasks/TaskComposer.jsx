@@ -14,6 +14,8 @@ import {
 import {
   CATEGORY_PRESETS,
   DURATION_PRESETS,
+  ENERGY_OPTIONS,
+  PRIORITY_OPTIONS,
   RECURRENCE_OPTIONS,
 } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
@@ -42,6 +44,8 @@ export function TaskComposer({ inputRef }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Deep Work');
+  const [priority, setPriority] = useState('p2');
+  const [energy, setEnergy] = useState('deep');
   const [recurrence, setRecurrence] = useState('none');
   const [scheduleMode, setScheduleMode] = useState('window'); // 'window' | 'duration'
   const [durationMinutes, setDurationMinutes] = useState(
@@ -164,6 +168,8 @@ export function TaskComposer({ inputRef }) {
       : draftSubtasks;
 
     const resolvedCategory = parsedQuickAdd.category || category;
+    const resolvedPriority = parsedQuickAdd.priority || priority;
+    const resolvedEnergy = parsedQuickAdd.energy || energy;
     let resolvedDuration =
       parsedQuickAdd.durationMinutes ||
       (scheduleMode === 'window' && timeValidation.durationMinutes
@@ -193,6 +199,8 @@ export function TaskComposer({ inputRef }) {
       title: cleanTitle,
       description,
       category: resolvedCategory,
+      priority: resolvedPriority,
+      energy: resolvedEnergy,
       dateKey: selectedDate,
       scheduledStart: resolvedStartIso,
       scheduledEnd: resolvedEndIso,
@@ -204,6 +212,8 @@ export function TaskComposer({ inputRef }) {
     // Reset form smoothly for quick sequential entry
     setTitle('');
     setDescription('');
+    setPriority('p2');
+    setEnergy('deep');
     setRecurrence('none');
     setDraftSubtasks([]);
     setSubtaskInput('');
@@ -317,6 +327,16 @@ export function TaskComposer({ inputRef }) {
               <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs">
                 <Tag className="h-2.5 w-2.5 text-indigo-500" />
                 {parsedQuickAdd.category}
+              </span>
+            )}
+            {parsedQuickAdd.priority && (
+              <span className="rounded-md bg-white px-2 py-0.5 font-bold uppercase text-rose-700 shadow-2xs">
+                {parsedQuickAdd.priority}
+              </span>
+            )}
+            {parsedQuickAdd.energy && (
+              <span className="rounded-md bg-white px-2 py-0.5 font-medium capitalize text-violet-700 shadow-2xs">
+                {parsedQuickAdd.energy}
               </span>
             )}
           </div>
@@ -501,27 +521,65 @@ export function TaskComposer({ inputRef }) {
                     </div>
                   )}
 
-                  {/* Optional Recurrence Selector */}
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2.5">
-                    <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                      <Repeat className="h-3.5 w-3.5 text-slate-400" />
-                      Repeat:
-                    </span>
-                    <div className="flex flex-wrap items-center gap-1">
-                      {RECURRENCE_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => setRecurrence(opt.value)}
-                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-                            recurrence === opt.value
-                              ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                              : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                  {/* Optional Priority, Energy & Recurrence Selectors */}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                        <Repeat className="h-3.5 w-3.5 text-slate-400" />
+                        Repeat:
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {RECURRENCE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setRecurrence(opt.value)}
+                            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                              recurrence === opt.value
+                                ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                                : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                        {PRIORITY_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setPriority(opt.id)}
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                              priority === opt.id
+                                ? 'bg-indigo-600 text-white'
+                                : 'text-slate-500 hover:text-slate-900'
+                            }`}
+                          >
+                            {opt.shortLabel}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                        {ENERGY_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setEnergy(opt.id)}
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
+                              energy === opt.id
+                                ? 'bg-violet-600 text-white'
+                                : 'text-slate-500 hover:text-slate-900'
+                            }`}
+                          >
+                            {opt.shortLabel}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>

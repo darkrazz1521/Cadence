@@ -5,6 +5,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../src/app.js';
 import { User } from '../src/models/User.js';
 import { Task } from '../src/models/Task.js';
+import { DailyReflection } from '../src/models/DailyReflection.js';
 import { RoutineTemplate } from '../src/models/RoutineTemplate.js';
 import { clearRevokedTokens } from '../src/middleware/authMiddleware.js';
 
@@ -42,6 +43,7 @@ test.after(async () => {
 
 test.beforeEach(async () => {
   clearRevokedTokens();
+  await DailyReflection.deleteMany({});
   await RoutineTemplate.deleteMany({});
   await Task.deleteMany({});
   await User.deleteMany({});
@@ -797,4 +799,235 @@ test('Phase 7 Weekly Goals: GET & PUT /api/goals persistence, clearing zero targ
     body: { goals: { Study: 200 } },
   });
   assert.equal(overMaxRes.status, 400);
+});
+
+test('Phase 8 Tasks: priority/energy fields, validation, recurrence preservation & week range queries', async () => {
+  const regRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Priority User', email: 'priority@example.com', password: 'Password123!' },
+  });
+  const token = regRes.data.token;
+
+  // Create recurring master with p1 + light
+  const createRes = await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Inbox Triage',
+      dateKey: '2026-12-07',
+      durationMinutes: 30,
+      priority: 'p1',
+      energy: 'light',
+      recurrence: 'daily',
+    },
+  });
+  assert.equal(createRes.status, 201);
+  assert.equal(createRes.data.task.priority, 'p1');
+  assert.equal(createRes.data.task.energy, 'light');
+
+  // Defaults apply when omitted
+  const defaultRes = await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: { title: 'Default Block', dateKey: '2026-12-08', durationMinutes: 45 },
+  });
+  assert.equal(defaultRes.status, 201);
+  assert.equal(defaultRes.data.task.priority, 'p2');
+  assert.equal(defaultRes.data.task.energy, 'deep');
+
+  // Invalid priority/energy return 400
+  const badPriority = await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: { title: 'Invalid', dateKey: '2026-12-08', priority: 'p0' },
+  });
+  assert.equal(badPriority.status, 400);
+
+  const validPatchBad = await api(`/api/tasks/${defaultRes.data.task.id}`, {
+    method: 'PATCH',
+    token,
+    body: { energy: 'ultra' },
+  });
+  assert.equal(validPatchBad.status, 400);
+
+  // Patch priority & energy cleanly
+  const patchOk = await api(`/api/tasks/${defaultRes.data.task.id}`, {
+    method: 'PATCH',
+    token,
+    body: { priority: 'p3', energy: 'light' },
+  });
+  assert.equal(patchOk.status, 200);
+  assert.equal(patchOk.data.task.priority, 'p3');
+  assert.equal(patchOk.data.task.energy, 'light');
+
+  // Week range query materializes daily recurrence across dates
+  const rangeRes = await api('/api/tasks?startDate=2026-12-07&endDate=2026-12-09', { token });
+  assert.equal(rangeRes.status, 200);
+  const triageCopies = rangeRes.data.tasks.filter((t) => t.title === 'Inbox Triage');
+  assert.equal(triageCopies.length, 3);
+  assert.ok(triageCopies.every((t) => t.priority === 'p1' && t.energy === 'light'));
+
+  // includeAll=true includes both inbox and daily tasks
+  await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: { title: 'Unscheduled Idea', isInbox: true, priority: 'p1', energy: 'deep' },
+  });
+  const allRes = await api('/api/tasks?includeAll=true', { token });
+  assert.equal(allRes.status, 200);
+  assert.ok(allRes.data.tasks.some((t) => t.isInbox && t.title === 'Unscheduled Idea'));
+});
+
+test('Phase 8 Reflections: GET & PUT /api/reflections persistence, updates & isolation', async () => {
+  const regA = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Reflect A', email: 'reflect-a@example.com', password: 'Password123!' },
+  });
+  const regB = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Reflect B', email: 'reflect-b@example.com', password: 'Password123!' },
+  });
+
+  // Initial missing reflection returns null
+  const initRes = await api('/api/reflections?date=2026-12-06', { token: regA.data.token });
+  assert.equal(initRes.status, 200);
+  assert.equal(initRes.data.reflection, null);
+
+  // Upsert reflection
+  const putRes = await api('/api/reflections/2026-12-06', {
+    method: 'PUT',
+    token: regA.data.token,
+    body: {
+      winOfDay: 'Shipped full timeline drag and offline queue cleanly!',
+      completedCount: 5,
+      plannedCount: 6,
+      focusedSeconds: 10800,
+    },
+  });
+  assert.equal(putRes.status, 200);
+  assert.equal(
+    putRes.data.reflection.winOfDay,
+    'Shipped full timeline drag and offline queue cleanly!'
+  );
+  assert.equal(putRes.data.reflection.focusedSeconds, 10800);
+
+  // User B remains isolated
+  const bRes = await api('/api/reflections?date=2026-12-06', { token: regB.data.token });
+  assert.equal(bRes.status, 200);
+  assert.equal(bRes.data.reflection, null);
+
+  // Bad date validation
+  const badRes = await api('/api/reflections/invalid-date', {
+    method: 'PUT',
+    token: regA.data.token,
+    body: { winOfDay: 'Nope' },
+  });
+  assert.equal(badRes.status, 400);
+});
+
+test('Phase 8 Google Calendar: graceful unconfigured handling + mocked OAuth connected events & disconnect', async () => {
+  const regRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'GCal Tester', email: 'gcal@example.com', password: 'Password123!' },
+  });
+  const token = regRes.data.token;
+  const userId = regRes.data.user.id;
+
+  // Ensure unconfigured env state works cleanly without errors
+  delete process.env.GOOGLE_CLIENT_ID;
+  delete process.env.GOOGLE_CLIENT_SECRET;
+  delete process.env.GOOGLE_REDIRECT_URI;
+
+  const statusUnconf = await api('/api/integrations/google/status', { token });
+  assert.equal(statusUnconf.status, 200);
+  assert.equal(statusUnconf.data.configured, false);
+  assert.equal(statusUnconf.data.connected, false);
+
+  const authUnconf = await api('/api/integrations/google/auth-url', { token });
+  assert.equal(authUnconf.status, 503);
+  assert.equal(authUnconf.data.configured, false);
+
+  const eventsUnconf = await api('/api/integrations/google/events?date=2026-12-06', { token });
+  assert.equal(eventsUnconf.status, 200);
+  assert.equal(eventsUnconf.data.configured, false);
+  assert.deepEqual(eventsUnconf.data.events, []);
+
+  // Simulate configured env vars & connected tokens, stubbing only Google API fetch calls
+  const origFetch = globalThis.fetch;
+  process.env.GOOGLE_CLIENT_ID = 'mock-client-id';
+  process.env.GOOGLE_CLIENT_SECRET = 'mock-client-secret';
+  process.env.GOOGLE_REDIRECT_URI = 'http://localhost:5000/api/integrations/google/callback';
+
+  await User.findByIdAndUpdate(userId, {
+    googleCalendar: {
+      connected: true,
+      email: 'gcal@gmail.com',
+      accessToken: 'mock-access-token',
+      refreshToken: 'mock-refresh-token',
+      expiryDate: new Date(Date.now() + 3600 * 1000),
+    },
+  });
+
+  globalThis.fetch = async (url, options) => {
+    const urlStr = String(url);
+    if (urlStr.startsWith('https://www.googleapis.com/calendar/v3/calendars/primary/events')) {
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: 'evt_1',
+              summary: 'Architecture Sync',
+              status: 'confirmed',
+              transparency: 'opaque',
+              start: { dateTime: '2026-12-06T10:00:00.000Z' },
+              end: { dateTime: '2026-12-06T11:00:00.000Z' },
+            },
+            {
+              id: 'evt_free',
+              summary: 'Optional Reminder',
+              transparency: 'transparent',
+              start: { dateTime: '2026-12-06T12:00:00.000Z' },
+              end: { dateTime: '2026-12-06T12:30:00.000Z' },
+            },
+            {
+              id: 'evt_allday',
+              summary: 'All Day Holiday',
+              start: { date: '2026-12-06' },
+              end: { date: '2026-12-07' },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return origFetch(url, options);
+  };
+
+  try {
+    const statusConn = await api('/api/integrations/google/status', { token });
+    assert.equal(statusConn.status, 200);
+    assert.equal(statusConn.data.configured, true);
+    assert.equal(statusConn.data.connected, true);
+    assert.equal(statusConn.data.email, 'gcal@gmail.com');
+
+    const authConn = await api('/api/integrations/google/auth-url', { token });
+    assert.equal(authConn.status, 200);
+    assert.ok(authConn.data.url.startsWith('https://accounts.google.com/o/oauth2/v2/auth?'));
+
+    const eventsConn = await api('/api/integrations/google/events?date=2026-12-06', { token });
+    assert.equal(eventsConn.status, 200);
+    assert.equal(eventsConn.data.connected, true);
+    assert.equal(eventsConn.data.events.length, 1);
+    assert.equal(eventsConn.data.events[0].isBusyBlock, true);
+    assert.equal(eventsConn.data.events[0].summary, 'Busy · Architecture Sync');
+
+    const discRes = await api('/api/integrations/google/disconnect', { method: 'POST', token });
+    assert.equal(discRes.status, 200);
+    assert.equal(discRes.data.connected, false);
+  } finally {
+    globalThis.fetch = origFetch;
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+    delete process.env.GOOGLE_REDIRECT_URI;
+  }
 });

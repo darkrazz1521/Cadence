@@ -11,7 +11,15 @@ import {
 } from '../utils/timeUtils';
 import { materializeGuestRecurringTasks } from '../utils/recurrenceUtils';
 import { computeMultiDayAnalytics } from '../utils/weeklyAnalyticsUtils';
+import { downloadCsvBackup, downloadJsonBackup } from '../utils/backupExportUtils';
 import { useAuthStore } from './useAuthStore';
+
+function isOfflineNetworkFailure(err) {
+  return (
+    (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+    err?.status === 0
+  );
+}
 
 function isCloudMode() {
   return Boolean(useAuthStore.getState().isAuthenticated);
@@ -114,6 +122,8 @@ const initialDailyTasks = initialMaterialized.nextTasks.filter((t) => !t.isInbox
 const initialInboxTasks = initialMaterialized.nextTasks.filter((t) => t.isInbox);
 const initialTemplates = initialAuth ? [] : storageService.loadLocalTemplates();
 const initialGoals = initialAuth ? {} : storageService.loadLocalGoals();
+const initialReflections = initialAuth ? {} : storageService.loadLocalReflections();
+const initialOfflineQueue = storageService.loadOfflineQueue();
 const initialPrefs = storageService.loadPreferences();
 const initialScratchpad = storageService.loadScratchpad();
 const initialRolloverDismissed = storageService.getRolloverDismissedDate();
@@ -166,6 +176,24 @@ export const useTaskStore = create((set, get) => ({
   multiDayAnalytics: null,
   isLoadingAnalytics: false,
 
+  // Phase 8 Pro Timeline, Auto-Plan, Shutdown Ritual, Offline Queue & Google Calendar
+  timelineMode: 'day', // 'day' | 'week'
+  weekTasks: [],
+  isLoadingWeek: false,
+  isAutoPlanOpen: false,
+  isShutdownOpen: false,
+  reflectionsByDate: initialReflections,
+  isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  offlineQueueCount: initialOfflineQueue.length,
+  isFlushingOffline: false,
+  googleCalendarStatus: {
+    configured: false,
+    connected: false,
+    email: null,
+    message: '',
+  },
+  externalBusyEvents: [],
+
   // Cloud Sync UI States
   isLoadingTasks: false,
   isSyncing: false,
@@ -174,7 +202,10 @@ export const useTaskStore = create((set, get) => ({
 
   setActiveView: (activeView) => set({ activeView }),
   setSummaryTab: (summaryTab) => set({ summaryTab }),
+  setTimelineMode: (timelineMode) => set({ timelineMode }),
   setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
+  setAutoPlanOpen: (isAutoPlanOpen) => set({ isAutoPlanOpen }),
+  setShutdownOpen: (isShutdownOpen) => set({ isShutdownOpen }),
   setInboxOpen: (isInboxOpen) => set({ isInboxOpen }),
   setTemplatesOpen: (isTemplatesOpen) => set({ isTemplatesOpen, templateNotice: null }),
   setPendingInboxAssignId: (pendingInboxAssignId) => set({ pendingInboxAssignId }),
@@ -182,6 +213,328 @@ export const useTaskStore = create((set, get) => ({
   clearSyncError: () => set({ syncError: null }),
   setPrefilledSlot: (prefilledSlot) => set({ prefilledSlot }),
   clearPrefilledSlot: () => set({ prefilledSlot: null }),
+
+  setOnlineStatus: (online) => {
+    const isNowOnline = Boolean(online);
+    set({ isOnline: isNowOnline });
+    if (isNowOnline && isCloudMode() && storageService.loadOfflineQueue().length > 0) {
+      get().flushOfflineQueue();
+    }
+  },
+
+  flushOfflineQueue: async () => {
+    if (!isCloudMode() || get().isFlushingOffline) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const initialQueue = storageService.loadOfflineQueue();
+    if (initialQueue.length === 0) {
+      set({ offlineQueueCount: 0 });
+      return;
+    }
+
+    set({ isFlushingOffline: true, syncError: null });
+    const remaining = [...initialQueue];
+    const tempToServerId = new Map();
+
+    try {
+      while (remaining.length > 0) {
+        const op = remaining[0];
+        if (op.type === 'create') {
+          const saved = await storageService.createCloudTask(op.payload);
+          if (op.tempId) {
+            tempToServerId.set(op.tempId, saved.id);
+          }
+          set((state) => ({
+            tasks: state.tasks.map((t) => (t.id === op.tempId ? saved : t)),
+            inboxTasks: state.inboxTasks.map((t) => (t.id === op.tempId ? saved : t)),
+            activeSession:
+              state.activeSession?.taskId === op.tempId
+                ? { ...state.activeSession, taskId: saved.id }
+                : state.activeSession,
+          }));
+        } else if (op.type === 'update') {
+          const resolvedId = tempToServerId.get(op.taskId) || op.taskId;
+          if (isServerTaskId(resolvedId)) {
+            const updated = await storageService.updateCloudTask(resolvedId, op.payload);
+            set((state) => ({
+              tasks: state.tasks.map((t) => (t.id === resolvedId || t.id === op.taskId ? updated : t)),
+              inboxTasks: state.inboxTasks.map((t) =>
+                t.id === resolvedId || t.id === op.taskId ? updated : t
+              ),
+            }));
+          }
+        } else if (op.type === 'delete') {
+          const resolvedId = tempToServerId.get(op.taskId) || op.taskId;
+          if (isServerTaskId(resolvedId)) {
+            await storageService.deleteCloudTask(resolvedId);
+          }
+        }
+
+        remaining.shift();
+        storageService.saveOfflineQueue(remaining);
+        set({ offlineQueueCount: remaining.length });
+      }
+
+      set({ isFlushingOffline: false, offlineQueueCount: 0 });
+      await get().loadTasksForDate(get().selectedDate);
+    } catch (err) {
+      storageService.saveOfflineQueue(remaining);
+      set({
+        isFlushingOffline: false,
+        offlineQueueCount: remaining.length,
+        syncError: isOfflineNetworkFailure(err)
+          ? null
+          : err.message || 'Some queued offline changes failed to sync.',
+      });
+    }
+  },
+
+  loadReflection: async (dateKeyParam) => {
+    const dateKey = dateKeyParam || get().selectedDate;
+    if (!isCloudMode()) {
+      const all = storageService.loadLocalReflections();
+      set({ reflectionsByDate: all });
+      return all[dateKey] || null;
+    }
+
+    try {
+      const reflection = await storageService.fetchCloudReflection(dateKey);
+      if (reflection) {
+        set((state) => ({
+          reflectionsByDate: { ...state.reflectionsByDate, [dateKey]: reflection },
+        }));
+      }
+      return reflection;
+    } catch {
+      return get().reflectionsByDate[dateKey] || null;
+    }
+  },
+
+  saveReflection: async (dateKeyParam, winOfDay) => {
+    const dateKey = dateKeyParam || get().selectedDate;
+    const dateTasks = get().tasks.filter((t) => !t.isInbox && t.dateKey === dateKey);
+    const payload = {
+      winOfDay: sanitizeText(winOfDay, 500),
+      completedCount: dateTasks.filter((t) => t.status === 'completed').length,
+      plannedCount: dateTasks.length,
+      focusedSeconds: dateTasks.reduce(
+        (sum, t) => sum + (Number(t.actualTimeSpentSeconds) || 0),
+        0
+      ),
+    };
+
+    if (!isCloudMode()) {
+      const saved = storageService.saveLocalReflection(dateKey, payload);
+      set((state) => ({
+        reflectionsByDate: { ...state.reflectionsByDate, [dateKey]: saved },
+      }));
+      return saved;
+    }
+
+    set({ isSyncing: true, syncError: null });
+    try {
+      const saved = await storageService.upsertCloudReflection(dateKey, payload);
+      set((state) => ({
+        reflectionsByDate: { ...state.reflectionsByDate, [dateKey]: saved },
+        isSyncing: false,
+      }));
+      return saved;
+    } catch (err) {
+      set({
+        isSyncing: false,
+        syncError: err.message || 'Could not save daily reflection.',
+      });
+      return null;
+    }
+  },
+
+  loadWeekTasks: async (anchorDateKey) => {
+    const anchor = anchorDateKey || get().selectedDate;
+    const [y, m, d] = anchor.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    const day = dt.getUTCDay(); // 0 Sun .. 6 Sat
+    const mondayOffset = day === 0 ? -6 : 1 - day;
+    const mondayKey = shiftDateKey(anchor, mondayOffset);
+    const sundayKey = shiftDateKey(mondayKey, 6);
+
+    if (!isCloudMode()) {
+      let localAll = storageService.loadLocalTasks();
+      for (let i = 0; i < 7; i += 1) {
+        const k = shiftDateKey(mondayKey, i);
+        const res = materializeGuestRecurringTasks(localAll, k);
+        localAll = res.nextTasks;
+      }
+      storageService.saveLocalTasks(localAll);
+      const ranged = localAll.filter(
+        (t) => !t.isInbox && t.dateKey >= mondayKey && t.dateKey <= sundayKey
+      );
+      set({ weekTasks: ranged, isLoadingWeek: false });
+      return { mondayKey, sundayKey, tasks: ranged };
+    }
+
+    set({ isLoadingWeek: true });
+    try {
+      const ranged = await storageService.fetchCloudTasksRange(mondayKey, sundayKey);
+      set({ weekTasks: ranged, isLoadingWeek: false });
+      if (get().googleCalendarStatus?.connected) {
+        get().loadExternalEvents({ startDate: mondayKey, endDate: sundayKey });
+      }
+      return { mondayKey, sundayKey, tasks: ranged };
+    } catch (err) {
+      set({
+        isLoadingWeek: false,
+        syncError: isOfflineNetworkFailure(err) ? null : err.message || 'Failed to load weekly view.',
+      });
+      return { mondayKey, sundayKey, tasks: [] };
+    }
+  },
+
+  loadGoogleCalendarStatus: async () => {
+    if (!isCloudMode()) {
+      set({
+        googleCalendarStatus: {
+          configured: false,
+          connected: false,
+          email: null,
+          message: 'Sign in to use Google Calendar sync',
+        },
+        externalBusyEvents: [],
+      });
+      return null;
+    }
+    try {
+      const status = await storageService.fetchGoogleStatus();
+      set({ googleCalendarStatus: status });
+      if (status.configured && status.connected) {
+        get().loadExternalEvents({ dateKey: get().selectedDate });
+      } else {
+        set({ externalBusyEvents: [] });
+      }
+      return status;
+    } catch {
+      return get().googleCalendarStatus;
+    }
+  },
+
+  loadExternalEvents: async ({ dateKey, startDate, endDate } = {}) => {
+    if (!isCloudMode()) return [];
+    const targetDate = dateKey || get().selectedDate;
+    try {
+      const data = await storageService.fetchGoogleEvents({
+        dateKey: targetDate,
+        startDate,
+        endDate,
+      });
+      set({
+        googleCalendarStatus: {
+          configured: Boolean(data.configured),
+          connected: Boolean(data.connected),
+          email: data.email || get().googleCalendarStatus?.email || null,
+          message: data.message || '',
+        },
+        externalBusyEvents: Array.isArray(data.events) ? data.events : [],
+      });
+      return data.events || [];
+    } catch {
+      return [];
+    }
+  },
+
+  connectGoogleCalendar: async () => {
+    if (!isCloudMode()) return { ok: false, error: 'Sign in first.' };
+    try {
+      const res = await storageService.fetchGoogleAuthUrl();
+      if (res?.url) {
+        window.location.href = res.url;
+        return { ok: true };
+      }
+      return { ok: false, error: 'Could not start Google OAuth flow.' };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err.message || 'Google Calendar OAuth is not configured in server/.env.',
+      };
+    }
+  },
+
+  disconnectGoogleCalendar: async () => {
+    if (!isCloudMode()) return;
+    try {
+      const res = await storageService.disconnectGoogleCalendar();
+      set({
+        googleCalendarStatus: {
+          configured: Boolean(res.configured),
+          connected: false,
+          email: null,
+          message: 'Disconnected Google Calendar',
+        },
+        externalBusyEvents: [],
+      });
+    } catch (err) {
+      set({ syncError: err.message || 'Could not disconnect Google Calendar.' });
+    }
+  },
+
+  commitAutoPlanProposals: (proposals = []) => {
+    if (!Array.isArray(proposals) || proposals.length === 0) return;
+    const selectedDate = get().selectedDate;
+    for (const item of proposals) {
+      if (item.source === 'inbox') {
+        get().scheduleInboxItem(item.task.id, {
+          dateKey: selectedDate,
+          startHHMM: item.startHHMM,
+          endHHMM: item.endHHMM,
+          durationMinutes: item.durationMinutes,
+        });
+      } else {
+        get().updateTask(item.task.id, {
+          dateKey: selectedDate,
+          scheduledStart: item.scheduledStart,
+          scheduledEnd: item.scheduledEnd,
+          durationMinutes: item.durationMinutes,
+        });
+      }
+    }
+  },
+
+  exportAllBackup: async (format = 'json') => {
+    const cloud = isCloudMode();
+    let allTasks = [];
+    let reflections = get().reflectionsByDate || {};
+
+    if (cloud && get().isOnline) {
+      try {
+        const [cloudTasks, cloudReflections] = await Promise.all([
+          storageService.fetchAllCloudTasksForBackup(),
+          storageService.fetchCloudReflections(100),
+        ]);
+        allTasks = cloudTasks;
+        reflections = {};
+        for (const r of cloudReflections) {
+          reflections[r.dateKey] = r;
+        }
+      } catch {
+        allTasks = [...get().tasks, ...get().inboxTasks];
+      }
+    } else if (!cloud) {
+      allTasks = storageService.loadLocalTasks();
+      reflections = storageService.loadLocalReflections();
+    } else {
+      allTasks = [...get().tasks, ...get().inboxTasks];
+    }
+
+    if (format === 'csv') {
+      return downloadCsvBackup(allTasks);
+    }
+
+    return downloadJsonBackup({
+      tasks: allTasks.filter((t) => !t.isInbox),
+      inboxTasks: allTasks.filter((t) => t.isInbox),
+      templates: get().templates,
+      reflections,
+      categoryGoals: get().categoryGoals,
+    });
+  },
 
   loadWeeklyAnalytics: async (days = 90) => {
     const todayKey = getLocalDateKey(new Date());
@@ -355,15 +708,20 @@ export const useTaskStore = create((set, get) => ({
       if (targetDate === realTodayKey) {
         get().loadRolloverCandidates(cloudTasks);
       }
+      get().loadReflection(targetDate);
+      get().loadGoogleCalendarStatus();
     } catch (err) {
       set({
         isLoadingTasks: false,
-        syncError: err.message || 'Failed to sync tasks from server.',
+        syncError: isOfflineNetworkFailure(err)
+          ? null
+          : err.message || 'Failed to sync tasks from server.',
       });
     }
   },
 
   resetToGuestTasks: () => {
+    storageService.saveOfflineQueue([]);
     const localAll = storageService.loadLocalTasks();
     const materialized = materializeGuestRecurringTasks(localAll, get().selectedDate);
     if (materialized.nextTasks !== localAll) {
@@ -375,8 +733,21 @@ export const useTaskStore = create((set, get) => ({
       inboxTasks: materialized.nextTasks.filter((t) => t.isInbox),
       templates: storageService.loadLocalTemplates(),
       categoryGoals: storageService.loadLocalGoals(),
+      reflectionsByDate: storageService.loadLocalReflections(),
+      offlineQueueCount: 0,
+      isFlushingOffline: false,
+      googleCalendarStatus: {
+        configured: false,
+        connected: false,
+        email: null,
+        message: '',
+      },
+      externalBusyEvents: [],
+      weekTasks: [],
       multiDayAnalytics: null,
       isCommandPaletteOpen: false,
+      isAutoPlanOpen: false,
+      isShutdownOpen: false,
       isLoadingTasks: false,
       isSyncing: false,
       syncError: null,
@@ -581,17 +952,58 @@ export const useTaskStore = create((set, get) => ({
     set({ preferences: nextPrefs });
   },
 
-  // Internal helper for Cloud PATCH sync
+  // Internal helper for Cloud PATCH sync (with Offline Queue support)
   _syncPatch: async (taskId, patchPayload, previousTasks, { silent = false } = {}) => {
-    if (!isCloudMode() || !isServerTaskId(taskId)) return;
+    if (!isCloudMode()) return;
+
+    const queueOfflinePatch = () => {
+      const queue = storageService.enqueueOfflineMutation({
+        type: 'update',
+        taskId,
+        payload: patchPayload,
+      });
+      set({
+        isSyncing: false,
+        isOnline: false,
+        offlineQueueCount: queue.length,
+        syncError: null,
+      });
+    };
+
+    if (!get().isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      queueOfflinePatch();
+      return;
+    }
+
+    if (!isServerTaskId(taskId)) {
+      // Wait for queued/in-flight temp creation or update queued create payload
+      const queue = storageService.loadOfflineQueue();
+      if (queue.some((q) => q.type === 'create' && q.tempId === taskId)) {
+        const nextQueue = storageService.enqueueOfflineMutation({
+          type: 'update',
+          taskId,
+          payload: patchPayload,
+        });
+        set({ offlineQueueCount: nextQueue.length });
+      }
+      return;
+    }
+
     if (!silent) set({ isSyncing: true, syncError: null });
     try {
       const updated = await storageService.updateCloudTask(taskId, patchPayload);
       set((state) => ({
         tasks: state.tasks.map((t) => (t.id === taskId ? updated : t)),
+        inboxTasks: updated.isInbox
+          ? state.inboxTasks.map((t) => (t.id === taskId ? updated : t))
+          : state.inboxTasks,
         isSyncing: false,
       }));
     } catch (err) {
+      if (isOfflineNetworkFailure(err)) {
+        queueOfflinePatch();
+        return;
+      }
       if (!silent) {
         set({
           tasks: previousTasks,
@@ -602,10 +1014,46 @@ export const useTaskStore = create((set, get) => ({
     }
   },
 
-  // --- Brain Dump Inbox Actions (Phase 5) ---
+  sendTaskToInbox: (taskId) => {
+    const previousTasks = get().tasks;
+    const prevInbox = get().inboxTasks;
+    const target = previousTasks.find((t) => t.id === taskId);
+    if (!target) return;
+
+    const inboxVersion = {
+      ...target,
+      isInbox: true,
+      dateKey: null,
+      scheduledStart: null,
+      scheduledEnd: null,
+      recurrence: 'none',
+      recurrenceSourceId: null,
+    };
+
+    const nextTasks = previousTasks.filter((t) => t.id !== taskId);
+    const nextInbox = [inboxVersion, ...prevInbox];
+    saveLocalAllIfGuest(nextTasks, nextInbox);
+    set({ tasks: nextTasks, inboxTasks: nextInbox });
+
+    get()._syncPatch(
+      taskId,
+      {
+        isInbox: true,
+        dateKey: null,
+        scheduledStart: null,
+        scheduledEnd: null,
+        recurrence: 'none',
+      },
+      previousTasks
+    );
+  },
+
+  // --- Brain Dump Inbox Actions (Phase 5 + Phase 8 Priority/Energy) ---
   addInboxItem: ({
     title,
     category = 'Deep Work',
+    priority = 'p2',
+    energy = 'deep',
     durationMinutes = 30,
     description = '',
   }) => {
@@ -622,6 +1070,8 @@ export const useTaskStore = create((set, get) => ({
       title: cleanTitle,
       description: sanitizeText(description, 400),
       category: sanitizeText(category, 40) || 'Deep Work',
+      priority: ['p1', 'p2', 'p3'].includes(priority) ? priority : 'p2',
+      energy: ['deep', 'light'].includes(energy) ? energy : 'deep',
       status: 'pending',
       scheduledStart: null,
       scheduledEnd: null,
@@ -648,6 +1098,8 @@ export const useTaskStore = create((set, get) => ({
           title: newItem.title,
           description: newItem.description,
           category: newItem.category,
+          priority: newItem.priority,
+          energy: newItem.energy,
           durationMinutes: newItem.durationMinutes,
           isInbox: true,
         })
@@ -955,11 +1407,13 @@ export const useTaskStore = create((set, get) => ({
     }
   },
 
-  // --- Daily Task CRUD (FR-01 – FR-09 + Recurrence) ---
+  // --- Daily Task CRUD (FR-01 – FR-09 + Recurrence + Priority/Energy + Offline Queue) ---
   addTask: ({
     title,
     description = '',
     category = 'Deep Work',
+    priority = 'p2',
+    energy = 'deep',
     scheduledStart = null,
     scheduledEnd = null,
     durationMinutes = 30,
@@ -992,6 +1446,8 @@ export const useTaskStore = create((set, get) => ({
       title: cleanTitle,
       description: sanitizeText(description, 400),
       category: sanitizeText(category, 40) || 'Deep Work',
+      priority: ['p1', 'p2', 'p3'].includes(priority) ? priority : 'p2',
+      energy: ['deep', 'light'].includes(energy) ? energy : 'deep',
       status: 'pending',
       scheduledStart: scheduledStart || null,
       scheduledEnd: scheduledEnd || null,
@@ -1012,22 +1468,45 @@ export const useTaskStore = create((set, get) => ({
     set({ tasks: nextTasks, syncError: null });
 
     if (cloud) {
+      const createPayload = {
+        title: newTask.title,
+        description: newTask.description,
+        category: newTask.category,
+        priority: newTask.priority,
+        energy: newTask.energy,
+        status: newTask.status,
+        scheduledStart: newTask.scheduledStart,
+        scheduledEnd: newTask.scheduledEnd,
+        durationMinutes: newTask.durationMinutes,
+        actualTimeSpentSeconds: 0,
+        isInbox: false,
+        dateKey: newTask.dateKey,
+        recurrence: newTask.recurrence,
+        subtasks: newTask.subtasks,
+      };
+
+      const queueOfflineCreate = () => {
+        const queue = storageService.enqueueOfflineMutation({
+          type: 'create',
+          tempId,
+          payload: createPayload,
+        });
+        set({
+          isSyncing: false,
+          isOnline: false,
+          offlineQueueCount: queue.length,
+          syncError: null,
+        });
+      };
+
+      if (!get().isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        queueOfflineCreate();
+        return newTask;
+      }
+
       set({ isSyncing: true });
       storageService
-        .createCloudTask({
-          title: newTask.title,
-          description: newTask.description,
-          category: newTask.category,
-          status: newTask.status,
-          scheduledStart: newTask.scheduledStart,
-          scheduledEnd: newTask.scheduledEnd,
-          durationMinutes: newTask.durationMinutes,
-          actualTimeSpentSeconds: 0,
-          isInbox: false,
-          dateKey: newTask.dateKey,
-          recurrence: newTask.recurrence,
-          subtasks: newTask.subtasks,
-        })
+        .createCloudTask(createPayload)
         .then((savedTask) => {
           set((state) => {
             const nextSession =
@@ -1045,6 +1524,10 @@ export const useTaskStore = create((set, get) => ({
           });
         })
         .catch((err) => {
+          if (isOfflineNetworkFailure(err)) {
+            queueOfflineCreate();
+            return;
+          }
           set({
             tasks: previousTasks,
             isSyncing: false,
@@ -1134,12 +1617,40 @@ export const useTaskStore = create((set, get) => ({
       set({ tasks: nextTasks });
     }
 
-    if (isCloudMode() && isServerTaskId(taskId)) {
+    if (isCloudMode()) {
+      const queueOfflineDelete = () => {
+        const queue = storageService.enqueueOfflineMutation({
+          type: 'delete',
+          taskId,
+        });
+        set({
+          isSyncing: false,
+          isOnline: false,
+          offlineQueueCount: queue.length,
+          syncError: null,
+        });
+      };
+
+      if (!get().isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        queueOfflineDelete();
+        return;
+      }
+
+      if (!isServerTaskId(taskId)) {
+        const queue = storageService.enqueueOfflineMutation({ type: 'delete', taskId });
+        set({ offlineQueueCount: queue.length });
+        return;
+      }
+
       set({ isSyncing: true, syncError: null });
       storageService
         .deleteCloudTask(taskId)
         .then(() => set({ isSyncing: false }))
         .catch((err) => {
+          if (isOfflineNetworkFailure(err)) {
+            queueOfflineDelete();
+            return;
+          }
           set({
             tasks: previousTasks,
             isSyncing: false,

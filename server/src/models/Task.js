@@ -49,6 +49,16 @@ const taskSchema = new mongoose.Schema(
       trim: true,
       maxlength: [40, 'Category cannot exceed 40 characters'],
     },
+    priority: {
+      type: String,
+      enum: ['p1', 'p2', 'p3'],
+      default: 'p2',
+    },
+    energy: {
+      type: String,
+      enum: ['deep', 'light'],
+      default: 'deep',
+    },
     status: {
       type: String,
       enum: ['pending', 'in_progress', 'completed'],
@@ -127,6 +137,8 @@ const taskSchema = new mongoose.Schema(
           ? new Date(ret.scheduledEnd).toISOString()
           : null;
         ret.isInbox = Boolean(ret.isInbox);
+        ret.priority = ret.priority || 'p2';
+        ret.energy = ret.energy || 'deep';
         ret.recurrence = ret.recurrence || 'none';
         ret.recurrenceSourceId = ret.recurrenceSourceId || null;
         ret.templateId = ret.templateId || null;

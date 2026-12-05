@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import { DayEndSummary } from './components/analytics/DayEndSummary';
+import { ShutdownRitualModal } from './components/analytics/ShutdownRitualModal';
 import { AuthModal } from './components/auth/AuthModal';
 import { CommandPaletteModal } from './components/common/CommandPaletteModal';
 import { FocusModeOverlay } from './components/focus/FocusModeOverlay';
 import { BrainDumpPanel } from './components/inbox/BrainDumpPanel';
 import { TopHeader } from './components/layout/TopHeader';
+import { AutoPlanModal } from './components/schedule/AutoPlanModal';
 import { DaySchedulePanel } from './components/schedule/DaySchedulePanel';
 import { HourlyTimelineView } from './components/schedule/HourlyTimelineView';
 import { RolloverBanner } from './components/tasks/RolloverBanner';
@@ -34,22 +36,43 @@ export function App() {
   const isInboxOpen = useTaskStore((s) => s.isInboxOpen);
   const isTemplatesOpen = useTaskStore((s) => s.isTemplatesOpen);
   const isCommandPaletteOpen = useTaskStore((s) => s.isCommandPaletteOpen);
+  const isAutoPlanOpen = useTaskStore((s) => s.isAutoPlanOpen);
+  const isShutdownOpen = useTaskStore((s) => s.isShutdownOpen);
+  const setOnlineStatus = useTaskStore((s) => s.setOnlineStatus);
+  const flushOfflineQueue = useTaskStore((s) => s.flushOfflineQueue);
 
   const authModalOpen = useAuthStore((s) => s.authModalOpen);
   const initSession = useAuthStore((s) => s.initSession);
+
+  useEffect(() => {
+    const handleOnline = () => setOnlineStatus(true);
+    const handleOffline = () => setOnlineStatus(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    setOnlineStatus(typeof navigator !== 'undefined' ? navigator.onLine !== false : true);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [setOnlineStatus]);
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       const authenticated = await initSession();
       if (mounted && authenticated) {
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          await flushOfflineQueue();
+        }
         await loadTasksForDate();
       }
     })();
     return () => {
       mounted = false;
     };
-  }, [initSession, loadTasksForDate]);
+  }, [initSession, loadTasksForDate, flushOfflineQueue]);
 
   const handleFocusComposer = () => {
     setActiveView('workspace');
@@ -163,6 +186,12 @@ export function App() {
 
       {/* Daily Routine Templates Modal */}
       <AnimatePresence>{isTemplatesOpen && <TemplatesModal />}</AnimatePresence>
+
+      {/* Auto-Plan My Day Modal */}
+      <AnimatePresence>{isAutoPlanOpen && <AutoPlanModal />}</AnimatePresence>
+
+      {/* Guided End-of-Day Shutdown Ritual */}
+      <AnimatePresence>{isShutdownOpen && <ShutdownRitualModal />}</AnimatePresence>
 
       {/* Ctrl+K / Cmd+K Command Palette */}
       <AnimatePresence>

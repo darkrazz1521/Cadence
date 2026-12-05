@@ -11,6 +11,8 @@ import { doesRecurrenceMatchDate, shiftDateByKeyDelta } from '../utils/recurrenc
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const ALLOWED_STATUSES = new Set(['pending', 'in_progress', 'completed']);
 const ALLOWED_RECURRENCES = new Set(['none', 'daily', 'weekdays', 'weekly']);
+const ALLOWED_PRIORITIES = new Set(['p1', 'p2', 'p3']);
+const ALLOWED_ENERGIES = new Set(['deep', 'light']);
 
 function getLocalDateKeyFallback(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
@@ -61,6 +63,22 @@ function buildTaskPayload(body, userId) {
     return { error: 'Task title is required.' };
   }
 
+  let priority = 'p2';
+  if (body.priority !== undefined && body.priority !== null) {
+    if (!ALLOWED_PRIORITIES.has(body.priority)) {
+      return { error: 'priority must be p1, p2, or p3.' };
+    }
+    priority = body.priority;
+  }
+
+  let energy = 'deep';
+  if (body.energy !== undefined && body.energy !== null) {
+    if (!ALLOWED_ENERGIES.has(body.energy)) {
+      return { error: 'energy must be deep or light.' };
+    }
+    energy = body.energy;
+  }
+
   const isInbox = Boolean(body.isInbox);
 
   if (isInbox) {
@@ -79,6 +97,8 @@ function buildTaskPayload(body, userId) {
           typeof body.category === 'string' && body.category.trim()
             ? body.category.trim().slice(0, 40)
             : 'Deep Work',
+        priority,
+        energy,
         status: 'pending',
         scheduledStart: null,
         scheduledEnd: null,
@@ -132,6 +152,8 @@ function buildTaskPayload(body, userId) {
         typeof body.category === 'string' && body.category.trim()
           ? body.category.trim().slice(0, 40)
           : 'Deep Work',
+      priority,
+      energy,
       status,
       scheduledStart: start,
       scheduledEnd: end,
@@ -188,6 +210,8 @@ async function materializeRecurringTasksForDate(userId, targetDateKey) {
       title: master.title,
       description: master.description,
       category: master.category,
+      priority: master.priority || 'p2',
+      energy: master.energy || 'deep',
       status: 'pending',
       scheduledStart: shiftDateByKeyDelta(master.scheduledStart, master.dateKey, targetDateKey),
       scheduledEnd: shiftDateByKeyDelta(master.scheduledEnd, master.dateKey, targetDateKey),
@@ -211,7 +235,16 @@ async function materializeRecurringTasksForDate(userId, targetDateKey) {
 
 export async function getTasks(req, res, next) {
   try {
-    const { date, inbox, incompleteOnly } = req.query;
+    const { date, startDate, endDate, inbox, incompleteOnly, includeAll } = req.query;
+
+    if (includeAll === 'true') {
+      const allTasks = await Task.find({ userId: req.user._id }).sort({
+        dateKey: -1,
+        scheduledStart: 1,
+        createdAt: -1,
+      });
+      return res.status(200).json({ tasks: allTasks.map((t) => t.toJSON()) });
+    }
 
     if (inbox === 'true') {
       const inboxTasks = await Task.find({
@@ -223,7 +256,30 @@ export async function getTasks(req, res, next) {
 
     const filter = { userId: req.user._id, isInbox: { $ne: true } };
 
-    if (date !== undefined) {
+    if (startDate !== undefined || endDate !== undefined) {
+      if (
+        typeof startDate !== 'string' ||
+        typeof endDate !== 'string' ||
+        !DATE_KEY_REGEX.test(startDate) ||
+        !DATE_KEY_REGEX.test(endDate) ||
+        endDate < startDate
+      ) {
+        return res.status(400).json({
+          error: 'startDate and endDate must be valid YYYY-MM-DD keys with endDate >= startDate.',
+        });
+      }
+
+      // Materialize recurring blocks for each date in range (capped at 31 days safety limit)
+      let cursor = startDate;
+      let steps = 0;
+      while (cursor <= endDate && steps < 31) {
+        await materializeRecurringTasksForDate(req.user._id, cursor);
+        cursor = shiftDateKeyUtc(cursor, 1);
+        steps += 1;
+      }
+
+      filter.dateKey = { $gte: startDate, $lte: endDate };
+    } else if (date !== undefined) {
       if (typeof date !== 'string' || !DATE_KEY_REGEX.test(date)) {
         return res.status(400).json({ error: 'Query parameter "date" must be YYYY-MM-DD.' });
       }
@@ -331,6 +387,20 @@ export async function updateTask(req, res, next) {
     if (updates.category !== undefined && typeof updates.category === 'string') {
       const cleanCat = updates.category.trim().slice(0, 40);
       if (cleanCat) task.category = cleanCat;
+    }
+
+    if (updates.priority !== undefined) {
+      if (!ALLOWED_PRIORITIES.has(updates.priority)) {
+        return res.status(400).json({ error: 'priority must be p1, p2, or p3.' });
+      }
+      task.priority = updates.priority;
+    }
+
+    if (updates.energy !== undefined) {
+      if (!ALLOWED_ENERGIES.has(updates.energy)) {
+        return res.status(400).json({ error: 'energy must be deep or light.' });
+      }
+      task.energy = updates.energy;
     }
 
     if (updates.status !== undefined) {

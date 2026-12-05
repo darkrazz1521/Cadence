@@ -69,3 +69,49 @@ export function getStatusMeta(status) {
       };
   }
 }
+
+export function getPriorityMeta(priority) {
+  switch (priority) {
+    case 'p1':
+      return {
+        id: 'p1',
+        label: 'P1 High',
+        shortLabel: 'P1',
+        rank: 1,
+        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+      };
+    case 'p3':
+      return {
+        id: 'p3',
+        label: 'P3 Low',
+        shortLabel: 'P3',
+        rank: 3,
+        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200/80',
+      };
+    default:
+      return {
+        id: 'p2',
+        label: 'P2 Med',
+        shortLabel: 'P2',
+        rank: 2,
+        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
+      };
+  }
+}
+
+export function getEnergyMeta(energy) {
+  if (energy === 'light') {
+    return {
+      id: 'light',
+      label: 'Light Admin',
+      shortLabel: 'Light',
+      badgeClass: 'bg-teal-50 text-teal-700 border-teal-200/80',
+    };
+  }
+  return {
+    id: 'deep',
+    label: 'Deep Focus',
+    shortLabel: 'Deep',
+    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200/80',
+  };
+}

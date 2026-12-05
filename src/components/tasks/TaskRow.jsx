@@ -17,7 +17,12 @@ import {
 import { getCategoryStyle } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
 import { getRecurrenceLabel } from '../../utils/recurrenceUtils';
-import { calculateTaskProgress, getStatusMeta } from '../../utils/taskUtils';
+import {
+  calculateTaskProgress,
+  getEnergyMeta,
+  getPriorityMeta,
+  getStatusMeta,
+} from '../../utils/taskUtils';
 import {
   formatActualSeconds,
   formatDuration,
@@ -101,6 +106,27 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
                 <span className={`h-1.5 w-1.5 rounded-full ${categoryStyle.dot}`} />
                 {task.category}
               </span>
+
+              {(() => {
+                const priMeta = getPriorityMeta(task.priority);
+                const energyMeta = getEnergyMeta(task.energy);
+                return (
+                  <>
+                    <span
+                      className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${priMeta.badgeClass}`}
+                      title={`Priority: ${priMeta.label}`}
+                    >
+                      {priMeta.shortLabel}
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${energyMeta.badgeClass}`}
+                      title={`Energy: ${energyMeta.label}`}
+                    >
+                      {energyMeta.shortLabel}
+                    </span>
+                  </>
+                );
+              })()}
 
               <span
                 className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}

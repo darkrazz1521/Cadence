@@ -7,6 +7,7 @@ import {
   Clock,
   Play,
   Sparkles,
+  Wand2,
 } from 'lucide-react';
 import { getCategoryStyle } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
@@ -24,6 +25,7 @@ export function DaySchedulePanel({ onEditTask }) {
   const use12Hour = useTaskStore((s) => s.preferences.use12Hour);
   const activeSession = useTaskStore((s) => s.activeSession);
   const startFocus = useTaskStore((s) => s.startFocus);
+  const setAutoPlanOpen = useTaskStore((s) => s.setAutoPlanOpen);
 
   const dateTasks = useMemo(
     () => tasks.filter((t) => t.dateKey === selectedDate),
@@ -78,16 +80,26 @@ export function DaySchedulePanel({ onEditTask }) {
   return (
     <aside className="flex flex-col gap-5 lg:sticky lg:top-20">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <CalendarClock className="h-4.5 w-4.5 text-indigo-600" />
           <h2 className="font-[family-name:var(--font-display)] text-sm font-bold tracking-tight text-slate-900">
             Day Time-Blocks
           </h2>
         </div>
-        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
-          {formatDuration(totalScheduledMins)} booked
-        </span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setAutoPlanOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100"
+          >
+            <Wand2 className="h-3 w-3" />
+            <span>Auto-Plan</span>
+          </button>
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
+            {formatDuration(totalScheduledMins)} booked
+          </span>
+        </div>
       </div>
 
       {/* Scheduled Chronological Stream */}

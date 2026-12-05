@@ -27,6 +27,13 @@ const userSchema = new mongoose.Schema(
       of: Number,
       default: () => ({}),
     },
+    googleCalendar: {
+      connected: { type: Boolean, default: false },
+      email: { type: String, default: null, trim: true },
+      accessToken: { type: String, default: null, select: false },
+      refreshToken: { type: String, default: null, select: false },
+      expiryDate: { type: Date, default: null },
+    },
   },
   {
     timestamps: true,
@@ -38,6 +45,10 @@ const userSchema = new mongoose.Schema(
         } else if (!ret.weeklyCategoryGoals || typeof ret.weeklyCategoryGoals !== 'object') {
           ret.weeklyCategoryGoals = {};
         }
+        ret.googleCalendar = {
+          connected: Boolean(ret.googleCalendar?.connected),
+          email: ret.googleCalendar?.email || null,
+        };
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;

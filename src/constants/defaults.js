@@ -2,12 +2,25 @@ export const STORAGE_KEYS = {
   TASKS: 'cadence_tasks_v1',
   TEMPLATES: 'cadence_templates_v1',
   GOALS: 'cadence_goals_v1',
+  REFLECTIONS: 'cadence_reflections_v1',
+  OFFLINE_QUEUE: 'cadence_offline_queue_v1',
   SCRATCHPAD: 'cadence_scratchpad_v1',
   ROLLOVER_DISMISSED_DATE: 'cadence_rollover_dismissed_date_v1',
   ACTIVE_SESSION: 'cadence_active_session_v1',
   PREFERENCES: 'cadence_preferences_v1',
   INITIALIZED: 'cadence_initialized_v1',
 };
+
+export const PRIORITY_OPTIONS = [
+  { id: 'p1', label: 'P1 · High', shortLabel: 'P1', rank: 1 },
+  { id: 'p2', label: 'P2 · Med', shortLabel: 'P2', rank: 2 },
+  { id: 'p3', label: 'P3 · Low', shortLabel: 'P3', rank: 3 },
+];
+
+export const ENERGY_OPTIONS = [
+  { id: 'deep', label: 'Deep Focus', shortLabel: 'Deep' },
+  { id: 'light', label: 'Light Admin', shortLabel: 'Light' },
+];
 
 export const DEFAULT_USER_ID = 'guest_local';
 
