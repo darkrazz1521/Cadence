@@ -224,13 +224,13 @@ export function TaskComposer({ inputRef }) {
   return (
     <section
       aria-label="Create new time-blocked task"
-      className="rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-shadow focus-within:border-indigo-300 focus-within:shadow-md focus-within:shadow-indigo-500/5"
+      className="cadence-surface rounded-2xl transition-all duration-200 focus-within:border-indigo-400/75 focus-within:ring-4 focus-within:ring-indigo-500/10"
     >
-      <div className="p-3 sm:p-4">
+      <div className="p-3.5 sm:p-4">
         {/* Primary Quick Input Row */}
         <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50/90 text-indigo-600 ring-1 ring-indigo-500/15 transition-colors">
               <Plus className="h-4.5 w-4.5" />
             </div>
             <input
@@ -253,16 +253,16 @@ export function TaskComposer({ inputRef }) {
           <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
             {/* Compact duration badge when collapsed */}
             {!isExpanded && (
-              <div className="hidden items-center gap-1 md:flex">
+              <div className="hidden items-center gap-0.5 rounded-xl border border-slate-900/[0.06] bg-slate-100/75 p-0.5 md:flex">
                 {[30, 45, 60].map((mins) => (
                   <button
                     key={mins}
                     type="button"
                     onClick={() => handleSelectDurationPreset(mins)}
-                    className={`rounded-lg px-2 py-1 text-xs font-medium transition ${
+                    className={`rounded-lg px-2 py-1 font-[family-name:var(--font-mono)] text-[11px] font-semibold transition ${
                       durationMinutes === mins
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                        ? 'bg-white text-indigo-700 shadow-2xs ring-1 ring-slate-900/[0.05]'
+                        : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     {mins}m
@@ -274,7 +274,7 @@ export function TaskComposer({ inputRef }) {
             <button
               type="button"
               onClick={() => setIsExpanded((prev) => !prev)}
-              className="flex items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+              className="flex items-center gap-1 rounded-xl border border-slate-900/[0.08] bg-slate-50/80 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:border-slate-900/[0.14] hover:bg-white hover:text-slate-900"
               aria-expanded={isExpanded}
             >
               <CalendarClock className="h-3.5 w-3.5 text-slate-500" />
@@ -286,61 +286,90 @@ export function TaskComposer({ inputRef }) {
               />
             </button>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.97 }}
               onClick={handleSubmit}
               disabled={
                 !title.trim() ||
                 (scheduleMode === 'window' && !parsedQuickAdd.startHHMM && !timeValidation.valid)
               }
-              className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs shadow-indigo-600/20 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none sm:text-sm"
+              className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(79,70,229,0.28),inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none sm:text-sm"
             >
               <span>Add Block</span>
-            </button>
+            </motion.button>
           </div>
         </div>
 
         {/* Live Smart Quick-Add Preview Badge */}
-        {parsedQuickAdd.hasTokens && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-1.5 text-[11px] text-indigo-900">
-            <span className="inline-flex items-center gap-1 font-semibold text-indigo-700">
-              <Sparkles className="h-3 w-3" />
-              Smart Add:
-            </span>
-            <span className="font-semibold text-slate-900">
-              &ldquo;{parsedQuickAdd.cleanTitle}&rdquo;
-            </span>
-            {parsedQuickAdd.startHHMM && (
-              <span className="rounded-md bg-white px-2 py-0.5 font-medium text-indigo-700 shadow-2xs">
-                {formatTimeDisplay(
-                  combineDateAndTimeToIso(selectedDate, parsedQuickAdd.startHHMM),
-                  use12Hour
-                )}
+        <AnimatePresence initial={false}>
+          {parsedQuickAdd.hasTokens && (
+            <motion.div
+              initial={{ opacity: 0, y: -4, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+              className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-indigo-200/70 bg-indigo-50/65 px-3 py-2 text-[11px] text-indigo-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
+            >
+              <span className="inline-flex items-center gap-1 font-semibold text-indigo-700">
+                <Sparkles className="h-3 w-3" />
+                Smart Add:
               </span>
-            )}
-            {parsedQuickAdd.durationMinutes && (
-              <span className="rounded-md bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs">
-                {formatDuration(parsedQuickAdd.durationMinutes)}
+              <span className="font-semibold text-slate-900">
+                &ldquo;{parsedQuickAdd.cleanTitle}&rdquo;
               </span>
-            )}
-            {parsedQuickAdd.category && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs">
-                <Tag className="h-2.5 w-2.5 text-indigo-500" />
-                {parsedQuickAdd.category}
-              </span>
-            )}
-            {parsedQuickAdd.priority && (
-              <span className="rounded-md bg-white px-2 py-0.5 font-bold uppercase text-rose-700 shadow-2xs">
-                {parsedQuickAdd.priority}
-              </span>
-            )}
-            {parsedQuickAdd.energy && (
-              <span className="rounded-md bg-white px-2 py-0.5 font-medium capitalize text-violet-700 shadow-2xs">
-                {parsedQuickAdd.energy}
-              </span>
-            )}
-          </div>
-        )}
+              {parsedQuickAdd.startHHMM && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-lg border border-indigo-200/70 bg-white px-2 py-0.5 font-[family-name:var(--font-mono)] font-semibold text-indigo-700 shadow-2xs"
+                >
+                  {formatTimeDisplay(
+                    combineDateAndTimeToIso(selectedDate, parsedQuickAdd.startHHMM),
+                    use12Hour
+                  )}
+                </motion.span>
+              )}
+              {parsedQuickAdd.durationMinutes && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-lg border border-slate-900/[0.07] bg-white px-2 py-0.5 font-[family-name:var(--font-mono)] font-semibold text-slate-700 shadow-2xs"
+                >
+                  {formatDuration(parsedQuickAdd.durationMinutes)}
+                </motion.span>
+              )}
+              {parsedQuickAdd.category && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.07] bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs"
+                >
+                  <Tag className="h-2.5 w-2.5 text-indigo-500" />
+                  {parsedQuickAdd.category}
+                </motion.span>
+              )}
+              {parsedQuickAdd.priority && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-lg border border-rose-200/80 bg-white px-2 py-0.5 font-bold uppercase text-rose-700 shadow-2xs"
+                >
+                  {parsedQuickAdd.priority}
+                </motion.span>
+              )}
+              {parsedQuickAdd.energy && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-lg border border-violet-200/80 bg-white px-2 py-0.5 font-medium capitalize text-violet-700 shadow-2xs"
+                >
+                  {parsedQuickAdd.energy}
+                </motion.span>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Expanded Options: Description, Category, Time-Block Picker, Inline Sub-tasks */}
         <AnimatePresence initial={false}>

@@ -40,11 +40,11 @@ export function RolloverBanner() {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       aria-label="Yesterday's unfinished tasks"
-      className="rounded-2xl border border-amber-200/80 bg-amber-50/55 px-4 py-3.5 shadow-2xs sm:px-5"
+      className="rounded-2xl border border-amber-900/[0.09] bg-gradient-to-b from-amber-50/85 to-white/95 px-4 py-3.5 shadow-[var(--cadence-shadow-sm)] sm:px-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100/90 text-amber-700 ring-1 ring-amber-900/[0.07]">
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
@@ -62,7 +62,7 @@ export function RolloverBanner() {
           <button
             type="button"
             onClick={() => rolloverMoveToToday(allIds)}
-            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-600"
+            className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-600"
           >
             <CalendarArrowUp className="h-3.5 w-3.5" />
             <span>Move All to Today</span>
@@ -71,7 +71,7 @@ export function RolloverBanner() {
           <button
             type="button"
             onClick={() => rolloverSendToInbox(allIds)}
-            className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+            className="inline-flex items-center gap-1 rounded-xl border border-amber-900/[0.1] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-indigo-300 hover:text-indigo-700"
           >
             <Inbox className="h-3.5 w-3.5 text-indigo-500" />
             <span>Send All to Inbox</span>
@@ -84,7 +84,7 @@ export function RolloverBanner() {
             className="rounded-xl p-1.5 text-slate-500 transition hover:bg-amber-100/70 hover:text-slate-800"
           >
             <ChevronDown
-              className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+              className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
             />
           </button>
 
@@ -106,29 +106,31 @@ export function RolloverBanner() {
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="mt-3 space-y-1.5 border-t border-amber-200/60 pt-2.5">
+            <div className="mt-3 space-y-2 border-t border-amber-900/[0.07] pt-3">
               {rolloverTasks.map((task) => {
                 const catStyle = getCategoryStyle(task.category);
                 return (
                   <div
                     key={task.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/60 bg-white/90 px-3 py-2"
+                    className="flex flex-col gap-2 rounded-xl border border-amber-900/[0.07] bg-white px-3 py-2.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${catStyle.dot}`} />
-                      <span className="truncate text-xs font-semibold text-slate-900">
-                        {task.title}
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-500 tabular-nums">
+                    <div className="flex w-full min-w-0 items-center justify-between gap-2 sm:w-auto sm:flex-1 sm:justify-start">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${catStyle.dot}`} />
+                        <span className="truncate text-xs font-semibold text-slate-900">
+                          {task.title}
+                        </span>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 font-[family-name:var(--font-mono)] text-[11px] font-medium text-slate-500 tabular-nums">
                         <Clock className="h-3 w-3 text-slate-400" />
                         {formatDuration(task.durationMinutes)}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex w-full flex-wrap items-center justify-end gap-1.5 sm:w-auto sm:shrink-0">
                       <button
                         type="button"
                         onClick={() => rolloverMoveToToday(task.id)}
@@ -141,7 +143,7 @@ export function RolloverBanner() {
                       <button
                         type="button"
                         onClick={() => rolloverSendToInbox(task.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.08] bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
                       >
                         <Inbox className="h-3 w-3" />
                         <span>Send to Inbox</span>

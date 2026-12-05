@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Reorder, useDragControls } from 'framer-motion';
+import { AnimatePresence, motion, Reorder, useDragControls } from 'framer-motion';
 import {
   ArrowDown,
   ArrowUp,
@@ -45,8 +45,14 @@ function SubtaskItemRow({
       initial={{ opacity: 0, y: -4 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
+      whileDrag={{
+        scale: 1.015,
+        backgroundColor: '#ffffff',
+        boxShadow: '0 8px 22px -4px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06)',
+        zIndex: 20,
+      }}
       transition={{ duration: 0.16 }}
-      className="group flex items-center gap-2 rounded-lg px-2 py-1.5 transition hover:bg-slate-50"
+      className="group relative flex items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 transition-colors hover:border-slate-900/[0.05] hover:bg-slate-900/[0.025]"
     >
       {/* Drag Handle */}
       <button
@@ -59,19 +65,32 @@ function SubtaskItemRow({
         <GripVertical className="h-3.5 w-3.5" />
       </button>
 
-      {/* Checkbox */}
-      <button
+      {/* Spring Checkbox */}
+      <motion.button
         type="button"
+        whileTap={{ scale: 0.85 }}
         onClick={() => onToggle(taskId, subtask.id)}
         aria-label={subtask.isCompleted ? 'Mark sub-task incomplete' : 'Mark sub-task complete'}
-        className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border transition ${
+        className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border transition-colors ${
           subtask.isCompleted
-            ? 'border-indigo-600 bg-indigo-600 text-white'
+            ? 'border-indigo-600 bg-indigo-600 text-white shadow-[0_1px_3px_rgba(79,70,229,0.28)]'
             : 'border-slate-300 bg-white text-transparent hover:border-indigo-400'
         }`}
       >
-        <Check className="h-3 w-3 stroke-[3]" />
-      </button>
+        <AnimatePresence initial={false}>
+          {subtask.isCompleted && (
+            <motion.span
+              key="sub-checked"
+              initial={{ scale: 0, rotate: -15 }}
+              animate={{ scale: 1, rotate: 0 }}
+              exit={{ scale: 0 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+            >
+              <Check className="h-3 w-3 stroke-[3]" />
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </motion.button>
 
       {/* Subtask Title / Inline Editor */}
       {isEditing ? (
@@ -182,49 +201,60 @@ export function SubtaskList({ task }) {
   };
 
   return (
-    <div className="mt-3 border-t border-slate-100 pt-2.5 pl-6 sm:pl-9">
-      {task.subtasks.length > 0 && (
-        <Reorder.Group
-          axis="y"
-          values={task.subtasks}
-          onReorder={(newOrder) => reorderSubtasks(task.id, newOrder)}
-          className="space-y-0.5"
-        >
-          {task.subtasks.map((sub, index) => (
-            <SubtaskItemRow
-              key={sub.id}
-              taskId={task.id}
-              subtask={sub}
-              index={index}
-              total={task.subtasks.length}
-              onToggle={toggleSubtask}
-              onUpdate={updateSubtask}
-              onDelete={deleteSubtask}
-              onMove={moveSubtask}
-            />
-          ))}
-        </Reorder.Group>
-      )}
-
-      {/* Inline Quick Add Sub-task */}
-      <form onSubmit={handleAdd} className="mt-1.5 flex items-center gap-2 px-2">
-        <Plus className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-        <input
-          type="text"
-          value={newSubtaskTitle}
-          onChange={(e) => setNewSubtaskTitle(e.target.value)}
-          placeholder="Add a sub-task and press Enter..."
-          className="flex-1 bg-transparent py-1 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
-        />
-        {newSubtaskTitle.trim() && (
-          <button
-            type="submit"
-            className="rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-100"
+    <div className="mt-3.5 border-t border-slate-900/[0.06] pt-3 pl-5 sm:pl-8">
+      <div className="border-l-2 border-slate-900/[0.07] pl-3 sm:pl-4">
+        {task.subtasks.length > 0 && (
+          <Reorder.Group
+            axis="y"
+            values={task.subtasks}
+            onReorder={(newOrder) => reorderSubtasks(task.id, newOrder)}
+            className="space-y-0.5"
           >
-            Add
-          </button>
+            {task.subtasks.map((sub, index) => (
+              <SubtaskItemRow
+                key={sub.id}
+                taskId={task.id}
+                subtask={sub}
+                index={index}
+                total={task.subtasks.length}
+                onToggle={toggleSubtask}
+                onUpdate={updateSubtask}
+                onDelete={deleteSubtask}
+                onMove={moveSubtask}
+              />
+            ))}
+          </Reorder.Group>
         )}
-      </form>
+
+        {/* Inline Quick Add Sub-task */}
+        <form
+          onSubmit={handleAdd}
+          className="mt-2 flex items-center gap-2 rounded-xl border border-slate-900/[0.05] bg-slate-50/75 px-2.5 py-1 transition focus-within:border-indigo-300/75 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/10"
+        >
+          <Plus className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <input
+            type="text"
+            value={newSubtaskTitle}
+            onChange={(e) => setNewSubtaskTitle(e.target.value)}
+            placeholder="Add a sub-task and press Enter..."
+            className="flex-1 bg-transparent py-1 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+          />
+          <AnimatePresence initial={false}>
+            {newSubtaskTitle.trim() && (
+              <motion.button
+                type="submit"
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                whileTap={{ scale: 0.96 }}
+                className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
+              >
+                Add
+              </motion.button>
+            )}
+          </AnimatePresence>
+        </form>
+      </div>
     </div>
   );
 }

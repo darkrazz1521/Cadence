@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { motion } from 'framer-motion';
 import { Gauge, TrendingDown, TrendingUp } from 'lucide-react';
 import { getCategoryStyle } from '../../constants/defaults';
 import { formatDuration } from '../../utils/timeUtils';
@@ -15,7 +16,7 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {/* 7-Day Planned vs Actual Bar Chart */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5">
+      <section className="cadence-surface rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
@@ -39,9 +40,11 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
         </div>
 
         <div className="mt-6 grid h-48 grid-cols-7 items-end gap-2 sm:gap-3">
-          {last7Days.map((day) => {
+          {last7Days.map((day, idx) => {
             const plannedPct = Math.round(((day.plannedMinutes || 0) / maxMinutes) * 100);
             const actualPct = Math.round(((day.actualMinutes || 0) / maxMinutes) * 100);
+            const plannedHeight = `${day.plannedMinutes > 0 ? Math.max(6, plannedPct) : 2}%`;
+            const actualHeight = `${day.actualMinutes > 0 ? Math.max(6, actualPct) : 2}%`;
 
             return (
               <div
@@ -51,22 +54,30 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
                   day.plannedMinutes
                 )} · Actual: ${formatDuration(day.actualMinutes)}`}
               >
-                <div className="mb-1.5 text-[10px] font-semibold text-indigo-600 opacity-0 transition-opacity group-hover:opacity-100 tabular-nums">
+                <div className="mb-1.5 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 opacity-0 transition-opacity group-hover:opacity-100 tabular-nums">
                   {day.actualMinutes > 0 ? `${day.actualMinutes}m` : '0m'}
                 </div>
 
                 <div className="flex h-36 w-full items-end justify-center gap-1 sm:gap-1.5">
-                  <div
-                    className="w-3 rounded-t-md bg-slate-200 transition-all duration-300 group-hover:bg-slate-300 sm:w-4"
-                    style={{
-                      height: `${day.plannedMinutes > 0 ? Math.max(6, plannedPct) : 2}%`,
+                  <motion.div
+                    initial={{ height: '0%' }}
+                    animate={{ height: plannedHeight }}
+                    transition={{
+                      duration: 0.45,
+                      delay: idx * 0.04,
+                      ease: [0.22, 1, 0.36, 1],
                     }}
+                    className="w-3 rounded-t-md bg-slate-200/90 transition-colors duration-200 group-hover:bg-slate-300 sm:w-4"
                   />
-                  <div
-                    className="w-3 rounded-t-md bg-indigo-500 transition-all duration-300 group-hover:bg-indigo-600 sm:w-4"
-                    style={{
-                      height: `${day.actualMinutes > 0 ? Math.max(6, actualPct) : 2}%`,
+                  <motion.div
+                    initial={{ height: '0%' }}
+                    animate={{ height: actualHeight }}
+                    transition={{
+                      duration: 0.5,
+                      delay: idx * 0.04 + 0.05,
+                      ease: [0.22, 1, 0.36, 1],
                     }}
+                    className="w-3 rounded-t-md bg-indigo-500 shadow-[0_2px_8px_rgba(99,102,241,0.22)] transition-colors duration-200 group-hover:bg-indigo-600 sm:w-4"
                   />
                 </div>
 
@@ -81,7 +92,7 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
       </section>
 
       {/* Estimation Accuracy Insights */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-5">
+      <section className="cadence-surface rounded-2xl p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
@@ -108,7 +119,7 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
               return (
                 <div
                   key={item.category}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/60 bg-slate-50/70 px-3.5 py-2.5 transition-all duration-150 hover:bg-white hover:shadow-xs"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">

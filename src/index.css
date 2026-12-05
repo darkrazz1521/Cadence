@@ -6,26 +6,60 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+:root {
+  --cadence-canvas: #FAFAFC;
+  --cadence-surface: #FFFFFF;
+  --cadence-surface-subtle: #F4F5F8;
+  --cadence-hairline: rgba(15, 23, 42, 0.07);
+  --cadence-hairline-strong: rgba(15, 23, 42, 0.11);
+  --cadence-shadow-sm:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 4px 12px -2px rgba(15, 23, 42, 0.03);
+  --cadence-shadow-md:
+    0 1px 3px rgba(15, 23, 42, 0.05),
+    0 10px 26px -6px rgba(15, 23, 42, 0.06);
+  --cadence-shadow-pill:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 1px 3px rgba(79, 70, 229, 0.06);
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
     color: #0f172a;
-    background-color: #f9fafb;
+    background-color: var(--cadence-canvas);
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     overflow-x: hidden;
     min-height: 100dvh;
+    background-color: var(--cadence-canvas);
     background-image:
-      radial-gradient(ellipse 80% 50% at 15% -10%, rgba(79, 70, 229, 0.055), transparent),
-      radial-gradient(ellipse 60% 40% at 85% -10%, rgba(14, 165, 233, 0.045), transparent);
+      radial-gradient(ellipse 75% 42% at 14% -8%, rgba(79, 70, 229, 0.045), transparent),
+      radial-gradient(ellipse 55% 36% at 86% -6%, rgba(14, 165, 233, 0.035), transparent);
     background-attachment: fixed;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 
   button,
   [role="button"] {
     cursor: pointer;
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid rgba(79, 70, 229, 0.36);
+    outline-offset: 2px;
   }
 }
 
@@ -33,10 +67,121 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom scrollbars for smooth light-mode ergonomics */
+.cadence-surface {
+  background-color: var(--cadence-surface);
+  border: 1px solid var(--cadence-hairline);
+  box-shadow: var(--cadence-shadow-sm);
+}
+
+.cadence-surface-elevated {
+  background-color: var(--cadence-surface);
+  border: 1px solid var(--cadence-hairline);
+  box-shadow: var(--cadence-shadow-md);
+}
+
+.cadence-keycap {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow:
+    0 1px 0 rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.cadence-busy-stripe {
+  background-color: rgba(241, 245, 249, 0.78);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    rgba(148, 163, 184, 0.14) 6px,
+    rgba(148, 163, 184, 0.14) 12px
+  );
+  backdrop-filter: blur(4px);
+}
+
+@keyframes cadenceShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.cadence-progress-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  animation: cadenceShimmer 1.35s ease-out 1;
+}
+
+@keyframes cadenceAurora {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate(-47%, -53%) scale(1.09);
+    opacity: 0.96;
+  }
+}
+
+@keyframes cadenceAuroraAlt {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1.04);
+    opacity: 0.62;
+  }
+  50% {
+    transform: translate(-54%, -47%) scale(0.95);
+    opacity: 0.88;
+  }
+}
+
+.cadence-aurora-slow {
+  animation: cadenceAurora 14s ease-in-out infinite;
+}
+
+.cadence-aurora-slow-alt {
+  animation: cadenceAuroraAlt 18s ease-in-out infinite;
+}
+
+@keyframes cadenceEqualizer {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.cadence-eq-bar {
+  transform-origin: bottom;
+  animation: cadenceEqualizer 0.85s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cadence-aurora-slow,
+  .cadence-aurora-slow-alt,
+  .cadence-eq-bar,
+  .cadence-progress-shimmer::after {
+    animation: none !important;
+  }
+}
+
+/* Smooth custom scrollbars for refined light-mode ergonomics */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
@@ -44,10 +189,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.38);
+  background: rgba(148, 163, 184, 0.32);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.55);
+  background: rgba(100, 116, 139, 0.5);
 }

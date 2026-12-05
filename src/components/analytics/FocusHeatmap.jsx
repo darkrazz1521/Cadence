@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { CalendarDays, Flame, Trophy } from 'lucide-react';
 import { formatDuration } from '../../utils/timeUtils';
 
 const LEVEL_CLASSES = [
-  'bg-slate-100 border-slate-200/70',
+  'bg-slate-100/90 border-slate-200/60',
   'bg-indigo-100 border-indigo-200/70',
   'bg-indigo-300 border-indigo-300/80',
-  'bg-indigo-500 border-indigo-500',
-  'bg-indigo-700 border-indigo-700',
+  'bg-indigo-500 border-indigo-500 shadow-[0_1px_4px_rgba(99,102,241,0.28)]',
+  'bg-indigo-700 border-indigo-700 shadow-[0_1px_6px_rgba(67,56,202,0.35)]',
 ];
 
 function getWeekdayIndexMonFirst(dateKey) {
@@ -50,7 +51,7 @@ export function FocusHeatmap({ heatmap = [], streaks = {} }) {
   const activeBucket = hoveredBucket || heatmap[heatmap.length - 1] || null;
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5">
+    <section className="cadence-surface rounded-2xl p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
@@ -106,13 +107,16 @@ export function FocusHeatmap({ heatmap = [], streaks = {} }) {
                       type="button"
                       onMouseEnter={() => setHoveredBucket(cell)}
                       onFocus={() => setHoveredBucket(cell)}
+                      onMouseLeave={() => setHoveredBucket(null)}
                       aria-label={`${cell.dateKey}: ${formatFocusedDisplay(cell)} focused`}
                       title={`${formatReadableDateKey(cell.dateKey)} — ${formatFocusedDisplay(
                         cell
                       )} focused (${cell.completedTasks}/${cell.totalTasks} done)`}
-                      className={`h-3.5 w-3.5 rounded-[4px] border transition-transform hover:scale-125 focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
-                        LEVEL_CLASSES[cell.level] || LEVEL_CLASSES[0]
-                      }`}
+                      className={`h-3.5 w-3.5 rounded-[4px] border transition-all duration-150 hover:z-10 hover:scale-125 hover:shadow-xs focus:z-10 focus:scale-125 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-1 ${
+                        activeBucket?.dateKey === cell.dateKey
+                          ? 'ring-1 ring-indigo-400/70 ring-offset-1'
+                          : ''
+                      } ${LEVEL_CLASSES[cell.level] || LEVEL_CLASSES[0]}`}
                     />
                   ) : (
                     <span key={`pad_${colIdx}_${rowIdx}`} className="h-3.5 w-3.5" />
@@ -126,14 +130,20 @@ export function FocusHeatmap({ heatmap = [], streaks = {} }) {
 
       {/* Interactive Day Tooltip Strip + Scale Legend */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs">
-        <div className="text-slate-600">
+        <motion.div
+          key={activeBucket?.dateKey || 'empty'}
+          initial={{ opacity: 0.65, y: 2 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.14 }}
+          className="text-slate-600"
+        >
           {activeBucket ? (
             <span>
               <strong className="font-semibold text-slate-900">
                 {formatReadableDateKey(activeBucket.dateKey)}
               </strong>{' '}
-              · <span className="font-semibold text-indigo-600">{formatFocusedDisplay(activeBucket)}</span>{' '}
-              focused · {formatDuration(activeBucket.plannedMinutes)} planned ·{' '}
+              · <span className="font-semibold text-indigo-600 tabular-nums">{formatFocusedDisplay(activeBucket)}</span>{' '}
+              focused · <span className="tabular-nums">{formatDuration(activeBucket.plannedMinutes)}</span> planned ·{' '}
               <span className="tabular-nums">
                 {activeBucket.completedTasks}/{activeBucket.totalTasks}
               </span>{' '}
@@ -142,7 +152,7 @@ export function FocusHeatmap({ heatmap = [], streaks = {} }) {
           ) : (
             <span>Hover or focus any square to inspect daily activity.</span>
           )}
-        </div>
+        </motion.div>
 
         <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
           <span>Less</span>

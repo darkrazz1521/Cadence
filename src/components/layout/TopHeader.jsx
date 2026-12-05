@@ -106,28 +106,28 @@ export function TopHeader({ timerState }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 w-full border-b border-slate-900/[0.07] bg-white/80 backdrop-blur-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
       {/* Primary Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
         {/* Left: Brand & Date Navigation */}
         <div className="flex flex-wrap items-center gap-3 sm:gap-5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-600 text-white shadow-[0_2px_8px_-1px_rgba(79,70,229,0.35),inset_0_1px_0_rgba(255,255,255,0.22)]">
               <Layers className="h-4.5 w-4.5" />
             </div>
             <div>
-              <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-tight text-slate-900">
+              <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-[-0.02em] text-slate-900">
                 Cadence
               </span>
-              <span className="hidden text-xs text-slate-400 sm:block">
+              <span className="hidden text-[11px] font-medium text-slate-400 sm:block">
                 Time-Blocking Workspace
               </span>
             </div>
           </div>
 
-          <div className="hidden h-5 w-px bg-slate-200 sm:block" />
+          <div className="hidden h-5 w-px bg-slate-900/[0.08] sm:block" />
 
-          <div className="flex items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50/80 p-1">
+          <div className="flex items-center gap-0.5 rounded-full border border-slate-900/[0.07] bg-slate-100/75 p-0.5 shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)]">
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDateKey(selectedDate, -1))}
@@ -140,13 +140,15 @@ export function TopHeader({ timerState }) {
             <button
               type="button"
               onClick={() => setSelectedDate(todayKey)}
-              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-white hover:text-indigo-600"
+              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-white hover:text-indigo-600 hover:shadow-2xs"
               title="Jump to Today"
             >
               <Calendar className="h-3.5 w-3.5 text-indigo-500" />
-              <span className="font-semibold text-slate-900">{heading.relative}</span>
+              <span className="font-semibold tracking-tight text-slate-900">{heading.relative}</span>
               <span className="text-slate-400">·</span>
-              <span className="text-slate-500">{heading.full}</span>
+              <span className="font-[family-name:var(--font-mono)] text-[11.5px] text-slate-500 tabular-nums">
+                {heading.full}
+              </span>
             </button>
 
             <button
@@ -226,76 +228,81 @@ export function TopHeader({ timerState }) {
             </motion.div>
           )}
 
-          {/* 12h / 24h Format Toggle */}
-          <button
-            type="button"
-            onClick={toggleTimeFormat}
-            className="rounded-full border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
-            title="Switch between 12-hour and 24-hour clock display"
-          >
-            {preferences.use12Hour ? '12h' : '24h'}
-          </button>
-
-          {/* Audio Chime Toggle */}
-          <button
-            type="button"
-            onClick={toggleSoundEnabled}
-            aria-label={preferences.soundEnabled ? 'Mute timer chime' : 'Enable timer chime'}
-            title={preferences.soundEnabled ? 'Completion chime: On' : 'Completion chime: Muted'}
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
-              preferences.soundEnabled
-                ? 'border-slate-200/80 bg-white text-slate-700 hover:border-slate-300'
-                : 'border-slate-200 bg-slate-100 text-slate-400'
-            }`}
-          >
-            {preferences.soundEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5" />
-            )}
-            <span className="hidden md:inline">
-              {preferences.soundEnabled ? 'Sound' : 'Muted'}
-            </span>
-          </button>
-
-          {/* Browser Notification Permission Control */}
-          {!isUnsupported && (
+          {/* Grouped Secondary Utility Capsule (12h/24h · Sound · Alerts) */}
+          <div className="inline-flex items-center gap-0.5 rounded-full border border-slate-900/[0.07] bg-slate-100/75 p-0.5 shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)]">
             <button
               type="button"
-              onClick={permission === 'default' ? requestPermission : undefined}
-              disabled={isGranted || isDenied}
-              title={
-                isGranted
-                  ? 'Browser notifications enabled'
-                  : isDenied
-                  ? 'Notifications blocked in browser settings — using in-app visual & audio alerts'
-                  : 'Enable desktop browser notifications when a timer finishes'
-              }
-              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition ${
-                isGranted
-                  ? 'cursor-default border-emerald-200 bg-emerald-50/70 text-emerald-700'
-                  : isDenied
-                  ? 'cursor-default border-amber-200 bg-amber-50/80 text-amber-700'
-                  : 'border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100'
+              onClick={toggleTimeFormat}
+              className="rounded-full px-2.5 py-1 font-[family-name:var(--font-mono)] text-[11px] font-semibold text-slate-600 transition hover:bg-white hover:text-slate-900 hover:shadow-2xs"
+              title="Switch between 12-hour and 24-hour clock display"
+            >
+              {preferences.use12Hour ? '12h' : '24h'}
+            </button>
+
+            <span className="h-3 w-px bg-slate-900/[0.08]" />
+
+            <button
+              type="button"
+              onClick={toggleSoundEnabled}
+              aria-label={preferences.soundEnabled ? 'Mute timer chime' : 'Enable timer chime'}
+              title={preferences.soundEnabled ? 'Completion chime: On' : 'Completion chime: Muted'}
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                preferences.soundEnabled
+                  ? 'text-slate-700 hover:bg-white hover:text-slate-900 hover:shadow-2xs'
+                  : 'text-slate-400 hover:bg-white/70 hover:text-slate-600'
               }`}
             >
-              {isGranted ? (
-                <BellRing className="h-3.5 w-3.5" />
-              ) : isDenied ? (
-                <BellOff className="h-3.5 w-3.5" />
+              {preferences.soundEnabled ? (
+                <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
               ) : (
-                <Bell className="h-3.5 w-3.5" />
+                <VolumeX className="h-3.5 w-3.5" />
               )}
-              <span className="hidden lg:inline">
-                {isGranted ? 'Alerts On' : isDenied ? 'In-App Alerts' : 'Enable Alerts'}
+              <span className="hidden md:inline">
+                {preferences.soundEnabled ? 'Sound' : 'Muted'}
               </span>
             </button>
-          )}
+
+            {!isUnsupported && (
+              <>
+                <span className="h-3 w-px bg-slate-900/[0.08]" />
+                <button
+                  type="button"
+                  onClick={permission === 'default' ? requestPermission : undefined}
+                  disabled={isGranted || isDenied}
+                  title={
+                    isGranted
+                      ? 'Browser notifications enabled'
+                      : isDenied
+                      ? 'Notifications blocked in browser settings — using in-app visual & audio alerts'
+                      : 'Enable desktop browser notifications when a timer finishes'
+                  }
+                  className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                    isGranted
+                      ? 'cursor-default bg-emerald-500/10 text-emerald-700'
+                      : isDenied
+                      ? 'cursor-default bg-amber-500/10 text-amber-700'
+                      : 'text-indigo-700 hover:bg-white hover:shadow-2xs'
+                  }`}
+                >
+                  {isGranted ? (
+                    <BellRing className="h-3.5 w-3.5" />
+                  ) : isDenied ? (
+                    <BellOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Bell className="h-3.5 w-3.5" />
+                  )}
+                  <span className="hidden lg:inline">
+                    {isGranted ? 'Alerts On' : isDenied ? 'In-App Alerts' : 'Enable Alerts'}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
 
           {/* Auth / Cloud Sync Account Controls */}
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-indigo-50/60 py-1 pl-2.5 pr-1">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-indigo-900">
+            <div className="flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-indigo-50/70 py-1 pl-2.5 pr-1 shadow-[0_1px_2px_rgba(79,70,229,0.06)]">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-indigo-950">
                 {isLoadingTasks || isSyncing ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
                 ) : (
@@ -308,7 +315,7 @@ export function TopHeader({ timerState }) {
                 onClick={handleLogout}
                 aria-label="Sign out"
                 title="Sign Out"
-                className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-2xs transition hover:bg-rose-50 hover:text-rose-700"
+                className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-2xs ring-1 ring-slate-900/[0.05] transition hover:bg-rose-50 hover:text-rose-700"
               >
                 <LogOut className="h-3 w-3" />
                 <span className="hidden sm:inline">Logout</span>
@@ -318,7 +325,7 @@ export function TopHeader({ timerState }) {
             <button
               type="button"
               onClick={() => openAuthModal('login')}
-              className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-600"
+              className="flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_1px_3px_rgba(15,23,42,0.18)] transition hover:-translate-y-px hover:bg-indigo-600 active:translate-y-0"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span>Sign In</span>
@@ -327,13 +334,13 @@ export function TopHeader({ timerState }) {
         </div>
       </div>
 
-      {/* Sub-Navigation Bar: View Switcher + Daily Metrics + Sync Mode */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2 sm:px-6 lg:px-10">
-        {/* Workspace / Hourly Timeline / Day Summary Switcher + Inbox & Routines */}
+      {/* Sub-Navigation Bar: Sliding Spring View Tabs + Quick Actions + Daily Metrics */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.05] bg-[#FAFAFC]/75 px-4 py-2 sm:px-6 lg:px-10">
+        {/* Workspace / Hourly Timeline / Day Summary Switcher + Inbox, Routines, Command, Shutdown */}
         <div className="flex flex-wrap items-center gap-2">
           <nav
             aria-label="Workspace views"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1"
+            className="inline-flex items-center gap-0.5 rounded-xl border border-slate-900/[0.06] bg-slate-100/80 p-1"
           >
             {VIEW_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -343,18 +350,22 @@ export function TopHeader({ timerState }) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveView(tab.id)}
-                  className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    active ? 'text-indigo-700' : 'text-slate-500 hover:text-slate-900'
+                  className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="activeViewPill"
-                      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                      className="absolute inset-0 rounded-lg bg-indigo-50"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08),0_1px_2px_rgba(79,70,229,0.05)] ring-1 ring-slate-900/[0.04]"
                     />
                   )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" />
+                  <Icon
+                    className={`relative z-10 h-3.5 w-3.5 transition-colors ${
+                      active ? 'text-indigo-600' : 'text-slate-400'
+                    }`}
+                  />
                   <span className="relative z-10">{tab.label}</span>
                 </button>
               );
@@ -364,12 +375,12 @@ export function TopHeader({ timerState }) {
           <button
             type="button"
             onClick={() => setInboxOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.07] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-indigo-300/70 hover:text-indigo-700 hover:shadow-xs"
           >
             <Inbox className="h-3.5 w-3.5 text-indigo-500" />
             <span>Inbox</span>
             {inboxTasks.length > 0 && (
-              <span className="rounded-full bg-indigo-50 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700 tabular-nums">
+              <span className="rounded-full bg-indigo-50 px-1.5 py-0.2 font-[family-name:var(--font-mono)] text-[10px] font-bold text-indigo-700 tabular-nums">
                 {inboxTasks.length}
               </span>
             )}
@@ -378,7 +389,7 @@ export function TopHeader({ timerState }) {
           <button
             type="button"
             onClick={() => setTemplatesOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.07] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-indigo-300/70 hover:text-indigo-700 hover:shadow-xs"
           >
             <Bookmark className="h-3.5 w-3.5 text-indigo-500" />
             <span>Routines</span>
@@ -388,20 +399,25 @@ export function TopHeader({ timerState }) {
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             title="Open Command Palette (Ctrl+K or Cmd+K)"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+            className="group inline-flex items-center gap-2 rounded-xl border border-slate-900/[0.08] bg-slate-50/90 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition duration-150 hover:-translate-y-px hover:border-slate-900/[0.14] hover:bg-white hover:text-slate-900 hover:shadow-xs active:translate-y-0"
           >
-            <Search className="h-3.5 w-3.5 text-indigo-500" />
+            <Search className="h-3.5 w-3.5 text-indigo-500 transition-transform group-hover:scale-105" />
             <span className="hidden md:inline">Command</span>
-            <kbd className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">
-              Ctrl+K
-            </kbd>
+            <span className="inline-flex items-center gap-0.5">
+              <kbd className="cadence-keycap rounded-[5px] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold text-slate-500">
+                Ctrl
+              </kbd>
+              <kbd className="cadence-keycap rounded-[5px] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold text-slate-700">
+                K
+              </kbd>
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => setShutdownOpen(true)}
             title="Guided End-of-Day Shutdown & Reflection"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.07] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-indigo-300/70 hover:text-indigo-700 hover:shadow-xs"
           >
             <Moon className="h-3.5 w-3.5 text-indigo-500" />
             <span className="hidden sm:inline">Shutdown</span>
@@ -420,25 +436,25 @@ export function TopHeader({ timerState }) {
         </div>
 
         {/* Daily Metrics & Persistence Mode Pill */}
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
           <div className="hidden items-center gap-3 sm:flex">
             <span>
-              <strong className="font-semibold text-slate-900 tabular-nums">
+              <strong className="font-[family-name:var(--font-mono)] font-semibold text-slate-900 tabular-nums">
                 {completedCount}/{dateTasks.length}
               </strong>{' '}
               done
             </span>
-            <span className="h-3 w-px bg-slate-200" />
+            <span className="h-3 w-px bg-slate-900/[0.08]" />
             <span className="flex items-center gap-1">
               <Clock className="h-3.5 w-3.5 text-slate-400" />
-              <strong className="font-semibold text-slate-900 tabular-nums">
+              <strong className="font-[family-name:var(--font-mono)] font-semibold text-slate-900 tabular-nums">
                 {formatDuration(totalPlannedMins)}
               </strong>{' '}
               planned
             </span>
-            <span className="h-3 w-px bg-slate-200" />
+            <span className="h-3 w-px bg-slate-900/[0.08]" />
             <span>
-              <strong className="font-semibold text-indigo-600 tabular-nums">
+              <strong className="font-[family-name:var(--font-mono)] font-semibold text-indigo-600 tabular-nums">
                 {formatActualSeconds(totalActualSecs)}
               </strong>{' '}
               focused

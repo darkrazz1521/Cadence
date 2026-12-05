@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   Calendar,
@@ -302,7 +302,7 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
   return (
     <div className="space-y-5">
       {/* Timeline Summary Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 sm:px-5">
+      <div className="cadence-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <CalendarClock className="h-4.5 w-4.5 text-indigo-600" />
@@ -329,34 +329,35 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
           <div
             role="tablist"
             aria-label="Timeline granularity"
-            className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-0.5"
+            className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/70 bg-slate-100/75 p-1"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={timelineMode === 'day'}
-              onClick={() => setTimelineMode('day')}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                timelineMode === 'day'
-                  ? 'bg-white text-indigo-700 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              Day
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={timelineMode === 'week'}
-              onClick={() => setTimelineMode('week')}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                timelineMode === 'week'
-                  ? 'bg-white text-indigo-700 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              Week
-            </button>
+            {[
+              { id: 'day', label: 'Day' },
+              { id: 'week', label: 'Week' },
+            ].map((mode) => {
+              const isActive = timelineMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setTimelineMode(mode.id)}
+                  className={`relative rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                    isActive ? 'text-indigo-700' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="timelineModePill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="cadence-surface absolute inset-0 rounded-lg"
+                    />
+                  )}
+                  <span className="relative z-10">{mode.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <button
@@ -442,10 +443,26 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
         </div>
       )}
 
-      {timelineMode === 'week' ? (
-        <WeeklyGridView onEditTask={onEditTask} onScheduleAtSlot={onScheduleAtSlot} />
-      ) : (
-        <>
+      <AnimatePresence mode="wait" initial={false}>
+        {timelineMode === 'week' ? (
+          <motion.div
+            key="week-view"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <WeeklyGridView onEditTask={onEditTask} onScheduleAtSlot={onScheduleAtSlot} />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="day-view"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-4"
+          >
 
       {/* Active Pick-Slot Banner for Inbox Assignment */}
       {pendingInboxTask && (
@@ -468,7 +485,7 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
 
       {/* Main Proportional Hourly Grid + Flexible Queue */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-xs">
+        <div className="cadence-surface overflow-hidden rounded-2xl">
           <div className="relative flex" style={{ height: `${totalHeightPx}px` }}>
             {/* Left Hour Axis */}
             <div className="relative w-[70px] shrink-0 border-r border-slate-100 bg-slate-50/50 sm:w-20">
@@ -592,7 +609,7 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                     key={evt.id}
                     aria-readonly="true"
                     style={{ top: `${topPx}px`, height: `${heightPx}px` }}
-                    className="pointer-events-none absolute left-1.5 right-1.5 z-10 flex items-center justify-between gap-2 overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-100/85 px-3 py-1 text-xs text-slate-600"
+                    className="cadence-busy-stripe pointer-events-none absolute left-1.5 right-1.5 z-10 flex items-center justify-between gap-2 overflow-hidden rounded-xl border border-slate-300/65 px-3 py-1 text-xs text-slate-600 backdrop-blur-[1px]"
                   >
                     <div className="flex min-w-0 items-center gap-1.5 font-semibold">
                       <Lock className="h-3 w-3 shrink-0 text-slate-400" />
@@ -655,16 +672,16 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                       left: `calc(${leftPct}% + 6px)`,
                       width: `calc(${widthPct}% - 12px)`,
                     }}
-                    className={`group absolute flex select-none flex-col justify-between overflow-hidden rounded-xl border px-3 py-1.5 shadow-2xs touch-none ${
+                    className={`group absolute flex select-none flex-col justify-between overflow-hidden rounded-xl px-3 py-1.5 touch-none ${
                       isDraggingThis
-                        ? 'z-30 cursor-grabbing border-indigo-500 bg-indigo-50/95 ring-2 ring-indigo-500/25 shadow-lg'
+                        ? 'z-30 cursor-grabbing border border-indigo-500 bg-white/95 shadow-xl ring-2 ring-indigo-500/30'
                         : isFocused
-                        ? 'z-20 cursor-grab border-indigo-400 bg-indigo-50/95 ring-2 ring-indigo-500/15 transition'
+                        ? 'z-20 cursor-grab border border-indigo-400 bg-indigo-50/95 shadow-sm ring-2 ring-indigo-500/15 transition-all duration-150 hover:-translate-y-px hover:shadow-md'
                         : hasOverlap
-                        ? 'z-20 cursor-grab border-amber-300 bg-amber-50/90 transition'
+                        ? 'z-20 cursor-grab border border-amber-300 bg-amber-50/90 shadow-xs transition-all duration-150 hover:-translate-y-px hover:shadow-md'
                         : isCompleted
-                        ? 'z-20 cursor-grab border-emerald-200 bg-emerald-50/75 opacity-85 transition'
-                        : 'z-20 cursor-grab border-slate-200 bg-white/95 transition hover:border-indigo-300 hover:shadow-sm'
+                        ? 'z-20 cursor-grab border border-emerald-200/80 bg-emerald-50/75 opacity-85 transition-all duration-150 hover:opacity-100'
+                        : 'cadence-surface z-20 cursor-grab transition-all duration-150 hover:-translate-y-px hover:border-indigo-300/80 hover:shadow-md'
                     }`}
                   >
                     {/* Left Category Color Accent */}
@@ -720,7 +737,12 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                         className="flex shrink-0 items-center gap-1"
                         onPointerDown={(e) => e.stopPropagation()}
                       >
-                        {isCompleted ? (
+                        {isDraggingThis ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs tabular-nums">
+                            {formatTimeRange(previewStartIso, previewEndIso, use12Hour)} ·{' '}
+                            {formatDuration(previewDuration)}
+                          </span>
+                        ) : isCompleted ? (
                           <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                         ) : (
                           <button
@@ -787,8 +809,8 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                   style={{ top: `${nowTopPx}px` }}
                   className="pointer-events-none absolute inset-x-0 z-10 flex -translate-y-1/2 items-center"
                 >
-                  <span className="-ml-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white" />
-                  <div className="h-[1.5px] flex-1 bg-rose-500/75" />
+                  <span className="-ml-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white shadow-[0_0_8px_rgba(244,63,94,0.55)]" />
+                  <div className="h-[1.5px] flex-1 bg-gradient-to-r from-rose-500 via-rose-500/75 to-rose-400/20" />
                 </div>
               )}
             </div>
@@ -799,7 +821,7 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
         <div className="space-y-4">
           <BrainDumpPanel variant="inline" />
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
+          <div className="cadence-surface rounded-2xl p-4">
             <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
               Timeline Legend
             </h3>
@@ -823,7 +845,7 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
+          <div className="cadence-surface rounded-2xl p-4">
             <div className="flex items-center justify-between">
               <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
                 Unscheduled Queue
@@ -872,8 +894,9 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
           </div>
         </div>
       </div>
-        </>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

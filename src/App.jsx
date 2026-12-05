@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import { DayEndSummary } from './components/analytics/DayEndSummary';
 import { ShutdownRitualModal } from './components/analytics/ShutdownRitualModal';
@@ -75,11 +75,12 @@ export function App() {
   }, [initSession, loadTasksForDate, flushOfflineQueue]);
 
   const handleFocusComposer = () => {
+    const delayMs = activeView === 'workspace' ? 60 : 220;
     setActiveView('workspace');
     window.setTimeout(() => {
       composerInputRef.current?.focus();
       composerInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 50);
+    }, delayMs);
   };
 
   const handleScheduleAtSlot = (slot) => {
@@ -136,33 +137,58 @@ export function App() {
           </div>
         )}
 
-        {activeView === 'workspace' && (
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_400px]">
-            <div className="min-w-0 space-y-6">
-              <RolloverBanner />
-              <TaskComposer inputRef={composerInputRef} />
-              <TaskList
+        <AnimatePresence mode="wait" initial={false}>
+          {activeView === 'workspace' && (
+            <motion.div
+              key="view-workspace"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_350px] xl:grid-cols-[minmax(0,1fr)_400px]"
+            >
+              <div className="min-w-0 space-y-6">
+                <RolloverBanner />
+                <TaskComposer inputRef={composerInputRef} />
+                <TaskList
+                  onEditTask={(task) => setEditingTask(task)}
+                  onFocusComposer={handleFocusComposer}
+                />
+              </div>
+
+              <div className="min-w-0 border-t border-slate-900/[0.06] pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                <DaySchedulePanel onEditTask={(task) => setEditingTask(task)} />
+              </div>
+            </motion.div>
+          )}
+
+          {activeView === 'timeline' && (
+            <motion.div
+              key="view-timeline"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <HourlyTimelineView
                 onEditTask={(task) => setEditingTask(task)}
-                onFocusComposer={handleFocusComposer}
+                onScheduleAtSlot={handleScheduleAtSlot}
               />
-            </div>
+            </motion.div>
+          )}
 
-            <div className="min-w-0 border-t border-slate-200/70 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-              <DaySchedulePanel onEditTask={(task) => setEditingTask(task)} />
-            </div>
-          </div>
-        )}
-
-        {activeView === 'timeline' && (
-          <HourlyTimelineView
-            onEditTask={(task) => setEditingTask(task)}
-            onScheduleAtSlot={handleScheduleAtSlot}
-          />
-        )}
-
-        {activeView === 'summary' && (
-          <DayEndSummary onEditTask={(task) => setEditingTask(task)} />
-        )}
+          {activeView === 'summary' && (
+            <motion.div
+              key="view-summary"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <DayEndSummary onEditTask={(task) => setEditingTask(task)} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
 
       {/* Edit & Reschedule Modal */}

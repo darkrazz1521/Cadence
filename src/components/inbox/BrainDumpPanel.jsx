@@ -217,7 +217,7 @@ export function BrainDumpPanel({ variant = 'drawer' }) {
 
   if (variant === 'inline') {
     return (
-      <section className="rounded-2xl border border-slate-200/80 bg-white p-4">
+      <section className="cadence-surface rounded-2xl p-4">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Inbox className="h-4 w-4 text-indigo-600" />
@@ -244,16 +244,17 @@ export function BrainDumpPanel({ variant = 'drawer' }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/25 backdrop-blur-xs"
+      transition={{ duration: 0.16 }}
+      className="fixed inset-0 z-50 flex justify-end bg-slate-900/20 backdrop-blur-sm"
       onClick={() => setInboxOpen(false)}
     >
       <motion.aside
         initial={{ x: '100%' }}
         animate={{ x: 0 }}
         exit={{ x: '100%' }}
-        transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 34 }}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl"
+        className="flex h-full w-full max-w-md flex-col border-l border-slate-200/80 bg-white/95 shadow-2xl backdrop-blur-xl"
         aria-label="Brain Dump Inbox Drawer"
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">

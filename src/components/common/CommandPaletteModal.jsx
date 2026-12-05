@@ -313,7 +313,8 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/35 px-4 pt-16 backdrop-blur-xs sm:pt-24"
+      transition={{ duration: 0.16 }}
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/20 px-4 pt-16 backdrop-blur-sm sm:pt-24"
       onClick={closePalette}
       role="dialog"
       aria-modal="true"
@@ -322,13 +323,13 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
       <motion.div
         initial={{ opacity: 0, scale: 0.97, y: -8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.97, y: -8 }}
-        transition={{ duration: 0.16 }}
+        exit={{ opacity: 0, scale: 0.97, y: -6 }}
+        transition={{ type: 'spring', stiffness: 400, damping: 32 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="cadence-surface-elevated w-full max-w-xl overflow-hidden rounded-2xl bg-white/95 backdrop-blur-xl"
       >
         {/* Search Header */}
-        <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
+        <div className="flex items-center gap-3 border-b border-slate-100/80 px-4 py-3.5">
           <Search className="h-4.5 w-4.5 shrink-0 text-indigo-500" />
           <input
             ref={inputRef}
@@ -346,7 +347,7 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
             type="button"
             onClick={closePalette}
             aria-label="Close command palette"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
           </button>
@@ -376,15 +377,17 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
                       type="button"
                       onMouseEnter={() => setSelectedIndex(idx)}
                       onClick={() => item.run()}
-                      className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
-                        active ? 'bg-indigo-50 text-indigo-950' : 'text-slate-700 hover:bg-slate-50'
+                      className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-all duration-150 ${
+                        active
+                          ? 'bg-indigo-50/90 text-indigo-950 ring-1 ring-indigo-500/20 shadow-2xs'
+                          : 'text-slate-700 hover:bg-slate-50/90'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <div
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
                             active
-                              ? 'bg-indigo-600 text-white'
+                              ? 'bg-indigo-600 text-white shadow-2xs'
                               : 'bg-slate-100 text-slate-500'
                           }`}
                         >
@@ -406,7 +409,7 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
                       </div>
 
                       {item.shortcut ? (
-                        <kbd className="shrink-0 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                        <kbd className="cadence-keycap shrink-0 text-[10px]">
                           {item.shortcut}
                         </kbd>
                       ) : active ? (
@@ -421,19 +424,33 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
         </div>
 
         {/* Footer Hints */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-4 py-2 text-[11px] text-slate-500">
-          <div className="flex items-center gap-3">
-            <span>
-              <strong className="font-semibold text-slate-700">↑↓</strong> Navigate
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100/90 bg-slate-50/80 px-4 py-2 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="cadence-keycap text-[10px]">↑</kbd>
+              <kbd className="cadence-keycap text-[10px]">↓</kbd>
+              <span>Navigate</span>
             </span>
-            <span>
-              <strong className="font-semibold text-slate-700">Enter</strong> Run
+            <span className="inline-flex items-center gap-1">
+              <kbd className="cadence-keycap text-[10px]">Enter</kbd>
+              <span>Run</span>
             </span>
-            <span>
-              <strong className="font-semibold text-slate-700">Esc</strong> Close
+            <span className="inline-flex items-center gap-1">
+              <kbd className="cadence-keycap text-[10px]">Esc</kbd>
+              <span>Close</span>
             </span>
           </div>
-          <span>Shortcuts: N New · I Inbox · 1/2/3 Views</span>
+          <div className="hidden items-center gap-2 sm:flex">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="cadence-keycap text-[10px]">N</kbd> New
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="cadence-keycap text-[10px]">I</kbd> Inbox
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="cadence-keycap text-[10px]">1-3</kbd> Views
+            </span>
+          </div>
         </div>
       </motion.div>
     </motion.div>

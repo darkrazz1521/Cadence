@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
   CheckCircle2,
@@ -122,48 +122,65 @@ export function DayEndSummary({ onEditTask }) {
           <div
             role="tablist"
             aria-label="Analytics view mode"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1"
+            className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200/70 bg-slate-100/75 p-1"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={summaryTab === 'today'}
-              onClick={() => setSummaryTab('today')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                summaryTab === 'today'
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              Today&apos;s Summary
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={summaryTab === 'trends'}
-              onClick={() => setSummaryTab('trends')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                summaryTab === 'trends'
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              Weekly &amp; Trends
-            </button>
+            {[
+              { id: 'today', label: "Today's Summary" },
+              { id: 'trends', label: 'Weekly & Trends' },
+            ].map((tab) => {
+              const isActive = summaryTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setSummaryTab(tab.id)}
+                  className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    isActive ? 'text-indigo-700' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="summaryTabPill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="cadence-surface absolute inset-0 rounded-lg"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {summaryTab === 'trends' ? (
-        <WeeklyTrendsPanel />
-      ) : (
-        <div className="space-y-6">
+      <AnimatePresence mode="wait" initial={false}>
+        {summaryTab === 'trends' ? (
+          <motion.div
+            key="trends-tab"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <WeeklyTrendsPanel />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="today-tab"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="space-y-6"
+          >
 
       {/* Saved Daily Reflection Banner (Phase 8) */}
       {savedReflection?.winOfDay && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/80 bg-indigo-50/60 px-4 py-3 sm:px-5">
+        <div className="cadence-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200/70 bg-gradient-to-r from-indigo-50/60 via-white to-white px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-start gap-3">
-            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-2xs">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shadow-2xs ring-1 ring-indigo-200/60">
               <Sparkles className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -178,7 +195,7 @@ export function DayEndSummary({ onEditTask }) {
           <button
             type="button"
             onClick={() => setShutdownOpen(true)}
-            className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+            className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50"
           >
             Edit Reflection
           </button>
@@ -187,7 +204,7 @@ export function DayEndSummary({ onEditTask }) {
 
       {/* Top KPI Grid (FR-17) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5">
+        <div className="cadence-surface rounded-2xl p-4 transition-shadow duration-200 hover:shadow-md sm:p-5">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Task Completion</span>
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -210,7 +227,7 @@ export function DayEndSummary({ onEditTask }) {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5">
+        <div className="cadence-surface rounded-2xl p-4 transition-shadow duration-200 hover:shadow-md sm:p-5">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Planned Allocation</span>
             <Clock className="h-4 w-4 text-indigo-500" />
@@ -228,7 +245,7 @@ export function DayEndSummary({ onEditTask }) {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5">
+        <div className="cadence-surface rounded-2xl p-4 transition-shadow duration-200 hover:shadow-md sm:p-5">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Actual Focused Time</span>
             <Timer className="h-4 w-4 text-indigo-600" />
@@ -244,7 +261,7 @@ export function DayEndSummary({ onEditTask }) {
           <p className="mt-2 text-xs text-slate-400">{varianceText}</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5">
+        <div className="cadence-surface rounded-2xl p-4 transition-shadow duration-200 hover:shadow-md sm:p-5">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>Sub-Task Execution</span>
             <Target className="h-4 w-4 text-sky-500" />
@@ -271,7 +288,7 @@ export function DayEndSummary({ onEditTask }) {
       {/* Planned vs Actual Category Breakdown & Visual Comparison */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Category Breakdown */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5">
+        <section className="cadence-surface rounded-2xl p-5">
           <div className="flex items-center justify-between">
             <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
               Time by Category (Planned vs. Actual)
@@ -320,15 +337,19 @@ export function DayEndSummary({ onEditTask }) {
 
                     <div className="space-y-1">
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                        <div
+                        <motion.div
                           className="h-full rounded-full bg-slate-300"
-                          style={{ width: `${plannedPct}%` }}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${plannedPct}%` }}
+                          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                         />
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                        <div
+                        <motion.div
                           className={`h-full rounded-full ${item.style.bar}`}
-                          style={{ width: `${actualPct}%` }}
+                          initial={{ width: 0 }}
+                          animate={{ width: `${actualPct}%` }}
+                          transition={{ duration: 0.5, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
                         />
                       </div>
                     </div>
@@ -340,7 +361,7 @@ export function DayEndSummary({ onEditTask }) {
         </section>
 
         {/* Block-by-Block Execution Table */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5">
+        <section className="cadence-surface rounded-2xl p-5">
           <div className="flex items-center justify-between">
             <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
               Block Execution Log
@@ -426,8 +447,9 @@ export function DayEndSummary({ onEditTask }) {
           )}
         </section>
       </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

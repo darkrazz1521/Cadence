@@ -64,30 +64,51 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8, transition: { duration: 0.16 } }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className={`group relative rounded-2xl border px-4 py-3.5 transition-all sm:px-5 sm:py-4 ${
+      className={`cadence-surface group relative overflow-hidden rounded-2xl px-4 py-3.5 transition-[transform,box-shadow,border-color,opacity,background-color] duration-150 sm:px-5 sm:py-4 ${
         isThisTaskFocused
-          ? 'border-indigo-300 bg-indigo-50/35 shadow-sm shadow-indigo-500/5'
+          ? 'border-indigo-400/70 bg-indigo-50/35 ring-2 ring-indigo-500/12'
           : isCompleted
-          ? 'border-slate-200/70 bg-white/65 opacity-85 hover:opacity-100'
-          : 'border-slate-200/80 bg-white hover:border-slate-300/90 hover:shadow-sm'
+          ? 'bg-white/75 opacity-80 hover:opacity-100 hover:shadow-[var(--cadence-shadow-md)]'
+          : 'hover:-translate-y-px hover:border-slate-900/[0.12] hover:shadow-[var(--cadence-shadow-md)]'
       }`}
     >
+      {/* Subtle Category Accent Strip */}
+      <span
+        aria-hidden="true"
+        className={`absolute inset-y-3 left-0 w-[3px] rounded-r-full transition-colors ${
+          isCompleted ? 'bg-emerald-500' : categoryStyle.bar
+        }`}
+      />
+
       {/* Top Row: Completion Toggle, Title & Meta, Focus/Edit Actions */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          {/* Task Completion Toggle */}
-          <button
+          {/* Task Completion Toggle with Spring Feedback */}
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.85 }}
             onClick={() => toggleTaskComplete(task.id)}
             aria-label={isCompleted ? 'Mark task incomplete' : 'Mark task complete'}
-            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
+            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
               isCompleted
-                ? 'border-emerald-500 bg-emerald-500 text-white shadow-2xs'
-                : 'border-slate-300 bg-white text-transparent hover:border-indigo-500'
+                ? 'border-emerald-500 bg-emerald-500 text-white shadow-[0_1px_4px_rgba(16,185,129,0.35)]'
+                : 'border-slate-300 bg-white text-transparent hover:border-indigo-500 hover:bg-indigo-50/50'
             }`}
           >
-            <Check className="h-3 w-3 stroke-[3]" />
-          </button>
+            <AnimatePresence initial={false}>
+              {isCompleted && (
+                <motion.span
+                  key="task-checked"
+                  initial={{ scale: 0, rotate: -20 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  exit={{ scale: 0 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+                >
+                  <Check className="h-3 w-3 stroke-[3]" />
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </motion.button>
 
           <div className="min-w-0 flex-1">
             {/* Title + Category + Status */}
@@ -199,107 +220,116 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
         <div className="flex flex-wrap items-center gap-1.5 pl-8 sm:shrink-0 sm:pl-0">
           {isRunningHere ? (
             <>
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={pauseFocus}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:bg-indigo-50"
               >
                 <Pause className="h-3.5 w-3.5" />
                 <span>Pause</span>
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={() => startFocus(task.id)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(79,70,229,0.28)] transition hover:bg-indigo-700"
               >
                 <span>Open Focus</span>
-              </button>
+              </motion.button>
             </>
           ) : isPausedHere ? (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={resumeFocus}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(79,70,229,0.28)] transition hover:bg-indigo-700"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>Resume</span>
-            </button>
+            </motion.button>
           ) : (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={() => startFocus(task.id)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-600"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(15,23,42,0.18)] transition hover:bg-indigo-600"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>Start</span>
-            </button>
+            </motion.button>
           )}
 
-          {/* Quick +15m extend (FR-09) */}
-          <button
-            type="button"
-            onClick={() => extendTaskTime(task.id, 15)}
-            title="Extend block by 15 minutes"
-            className="rounded-xl border border-slate-200/80 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-          >
-            +15m
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onEdit(task)}
-            aria-label="Edit or reschedule task"
-            title="Edit & Reschedule"
-            className="rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsExpanded((prev) => !prev)}
-            aria-label={isExpanded ? 'Collapse sub-tasks' : 'Expand sub-tasks'}
-            aria-expanded={isExpanded}
-            className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
-          >
-            <ListChecks className="h-3.5 w-3.5" />
-            <span className="tabular-nums">{task.subtasks.length}</span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                isExpanded ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-
-          {confirmDelete ? (
-            <div className="flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2 py-1">
-              <button
-                type="button"
-                onClick={() => deleteTask(task.id)}
-                className="text-[11px] font-semibold text-rose-700 hover:underline"
-              >
-                Delete
-              </button>
-              <span className="text-rose-300">/</span>
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(false)}
-                className="text-[11px] font-medium text-slate-500 hover:text-slate-800"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
+          {/* Secondary Action Group (cleanly softened at rest on desktop) */}
+          <div className="flex items-center gap-1 transition-opacity duration-150 sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+            {/* Quick +15m extend (FR-09) */}
             <button
               type="button"
-              onClick={() => setConfirmDelete(true)}
-              aria-label="Delete task"
-              title="Delete task"
-              className="rounded-xl p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+              onClick={() => extendTaskTime(task.id, 15)}
+              title="Extend block by 15 minutes"
+              className="rounded-xl border border-slate-900/[0.08] bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-[11px] font-semibold text-slate-600 shadow-2xs transition hover:border-slate-900/[0.15] hover:bg-slate-50 hover:text-slate-900"
             >
-              <Trash2 className="h-4 w-4" />
+              +15m
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={() => onEdit(task)}
+              aria-label="Edit or reschedule task"
+              title="Edit & Reschedule"
+              className="rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              aria-label={isExpanded ? 'Collapse sub-tasks' : 'Expand sub-tasks'}
+              aria-expanded={isExpanded}
+              className="inline-flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+            >
+              <ListChecks className="h-3.5 w-3.5" />
+              <span className="font-[family-name:var(--font-mono)] tabular-nums">
+                {task.subtasks.length}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                  isExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {confirmDelete ? (
+              <div className="flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2 py-1">
+                <button
+                  type="button"
+                  onClick={() => deleteTask(task.id)}
+                  className="text-[11px] font-semibold text-rose-700 hover:underline"
+                >
+                  Delete
+                </button>
+                <span className="text-rose-300">/</span>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="text-[11px] font-medium text-slate-500 hover:text-slate-800"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                aria-label="Delete task"
+                title="Delete task"
+                className="rounded-xl p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -309,7 +339,7 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
           <span className="flex items-center gap-1.5">
             {progress.hasSubtasks ? (
               <span>
-                <strong className="text-slate-700 tabular-nums">
+                <strong className="font-[family-name:var(--font-mono)] text-slate-700 tabular-nums">
                   {progress.completed}/{progress.total}
                 </strong>{' '}
                 sub-tasks completed
@@ -318,7 +348,7 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
               <button
                 type="button"
                 onClick={() => setIsExpanded(true)}
-                className="inline-flex items-center gap-1 text-slate-400 hover:text-indigo-600"
+                className="inline-flex items-center gap-1 text-slate-400 transition hover:text-indigo-600"
               >
                 <Plus className="h-3 w-3" />
                 Add sub-tasks to track breakdown
@@ -326,7 +356,7 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
             )}
           </span>
           <span
-            className={`tabular-nums font-semibold ${
+            className={`font-[family-name:var(--font-mono)] tabular-nums font-semibold transition-colors ${
               progress.percent === 100 ? 'text-emerald-600' : 'text-slate-600'
             }`}
           >
@@ -336,12 +366,14 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
 
         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
           <motion.div
-            className={`h-full rounded-full ${
-              progress.percent === 100 ? 'bg-emerald-500' : categoryStyle.bar
+            className={`relative h-full overflow-hidden rounded-full ${
+              progress.percent === 100
+                ? 'cadence-progress-shimmer bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.35)]'
+                : categoryStyle.bar
             }`}
             initial={false}
             animate={{ width: `${progress.percent}%` }}
-            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 28 }}
           />
         </div>
       </div>

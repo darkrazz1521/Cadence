@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Check, Edit3, Target, X } from 'lucide-react';
 import { CATEGORY_PRESETS, getCategoryStyle } from '../../constants/defaults';
 
@@ -53,7 +54,7 @@ export function WeeklyCategoryGoals({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5">
+    <section className="cadence-surface rounded-2xl p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -149,7 +150,7 @@ export function WeeklyCategoryGoals({
             return (
               <div
                 key={cat}
-                className="rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3"
+                className="rounded-xl border border-slate-200/65 bg-slate-50/55 px-3.5 py-3 transition-all duration-150 hover:bg-white hover:shadow-xs"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="flex items-center gap-2 font-semibold text-slate-800">
@@ -181,16 +182,24 @@ export function WeeklyCategoryGoals({
 
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
                   {hasTarget ? (
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        met ? 'bg-emerald-500' : style.bar
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{
+                        width: `${Math.max(focusedSeconds > 0 ? 4 : 0, clampedBar)}%`,
+                      }}
+                      transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                      className={`h-full rounded-full ${
+                        met
+                          ? 'cadence-progress-shimmer bg-emerald-500'
+                          : style.bar
                       }`}
-                      style={{ width: `${Math.max(focusedSeconds > 0 ? 4 : 0, clampedBar)}%` }}
                     />
                   ) : (
-                    <div
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: focusedSeconds > 0 ? '25%' : '0%' }}
+                      transition={{ type: 'spring', stiffness: 260, damping: 28 }}
                       className={`h-full rounded-full opacity-40 ${style.bar}`}
-                      style={{ width: focusedSeconds > 0 ? '25%' : '0%' }}
                     />
                   )}
                 </div>

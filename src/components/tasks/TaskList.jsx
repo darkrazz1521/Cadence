@@ -74,7 +74,7 @@ export function TaskList({ onEditTask, onFocusComposer }) {
       {/* Filter & Search Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Status Tabs with Smooth Sliding Pill */}
-        <div className="inline-flex items-center rounded-xl border border-slate-200/80 bg-white p-1">
+        <div className="inline-flex items-center gap-0.5 rounded-xl border border-slate-900/[0.06] bg-slate-100/80 p-1">
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.id;
             return (
@@ -82,22 +82,22 @@ export function TaskList({ onEditTask, onFocusComposer }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  active ? 'text-indigo-700' : 'text-slate-500 hover:text-slate-800'
+                className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  active ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="taskStatusTabPill"
-                    transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                    className="absolute inset-0 rounded-lg bg-indigo-50"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08),0_1px_2px_rgba(79,70,229,0.05)] ring-1 ring-slate-900/[0.04]"
                   />
                 )}
                 <span className="relative z-10 flex items-center gap-1.5">
                   <span>{tab.label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
-                      active ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'
+                    className={`rounded-full px-1.5 py-0.2 font-[family-name:var(--font-mono)] text-[10px] tabular-nums ${
+                      active ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200/70 text-slate-500'
                     }`}
                   >
                     {counts[tab.id]}
@@ -116,7 +116,7 @@ export function TaskList({ onEditTask, onFocusComposer }) {
               onClick={() => setCategoryFilter('all')}
               className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition ${
                 categoryFilter === 'all'
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-slate-900 text-white shadow-2xs'
                   : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
               }`}
             >
@@ -131,7 +131,7 @@ export function TaskList({ onEditTask, onFocusComposer }) {
                 }
                 className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                   categoryFilter === cat.label
-                    ? `${cat.pillBg} ${cat.pillText} ${cat.pillBorder}`
+                    ? `${cat.pillBg} ${cat.pillText} ${cat.pillBorder} shadow-2xs`
                     : 'border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800'
                 }`}
               >
@@ -147,7 +147,7 @@ export function TaskList({ onEditTask, onFocusComposer }) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter tasks..."
-              className="w-full rounded-xl border border-slate-200/80 bg-white py-1.5 pl-8 pr-7 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-300 focus:outline-none sm:text-sm"
+              className="w-full rounded-xl border border-slate-900/[0.08] bg-white py-1.5 pl-8 pr-7 text-xs text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] placeholder:text-slate-400 transition focus:border-indigo-400/70 focus:ring-2 focus:ring-indigo-500/10 focus:outline-none sm:text-sm"
             />
             {searchQuery && (
               <button
@@ -166,11 +166,12 @@ export function TaskList({ onEditTask, onFocusComposer }) {
       {/* Task Stream */}
       {filteredTasks.length === 0 ? (
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white/60 px-6 py-14 text-center"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="cadence-surface flex flex-col items-center justify-center rounded-2xl border-dashed border-slate-900/[0.1] px-6 py-14 text-center"
         >
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50/90 text-indigo-600 ring-1 ring-indigo-500/15">
             <CalendarPlus className="h-5 w-5" />
           </div>
           <h3 className="mt-3 font-[family-name:var(--font-display)] text-sm font-semibold text-slate-900">
@@ -184,13 +185,14 @@ export function TaskList({ onEditTask, onFocusComposer }) {
               : 'Try clearing the search query or switching status and tag filters.'}
           </p>
           {dateTasks.length === 0 ? (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.97 }}
               onClick={onFocusComposer}
-              className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+              className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(79,70,229,0.28)] transition hover:bg-indigo-700"
             >
               Plan First Block
-            </button>
+            </motion.button>
           ) : (
             <button
               type="button"
@@ -199,7 +201,7 @@ export function TaskList({ onEditTask, onFocusComposer }) {
                 setCategoryFilter('all');
                 setSearchQuery('');
               }}
-              className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="mt-4 rounded-xl border border-slate-900/[0.08] bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50"
             >
               Reset Filters
             </button>
