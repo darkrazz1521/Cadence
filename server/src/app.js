@@ -30,8 +30,18 @@ export function createApp() {
   app.use(express.json({ limit: '256kb' }));
   app.use(sanitizeMiddleware);
 
-  app.get('/api/health', (_req, res) => {
-    res.status(200).json({ status: 'ok', service: 'cadence-timeblocking-api' });
+  const healthPaths = ['/health', '/api/health'];
+
+  app.head(healthPaths, (_req, res) => {
+    res.status(200).end();
+  });
+
+  app.get(healthPaths, (_req, res) => {
+    res.status(200).json({
+      status: 'ok',
+      service: 'cadence-timeblocking-api',
+      uptimeSeconds: Math.floor(process.uptime()),
+    });
   });
 
   app.use('/api/auth', authRoutes);

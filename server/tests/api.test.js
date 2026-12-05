@@ -270,3 +270,17 @@ test('Tasks CRUD, date filtering, schedule validation, bulk import, and ownershi
   const listAfterDelete = await api('/api/tasks?date=2026-12-06', { token: tokenA });
   assert.equal(listAfterDelete.data.tasks.some((t) => t.id === taskA.id), false);
 });
+
+test('Health check: supports GET and HEAD on /health and /api/health for UptimeRobot', async () => {
+  for (const path of ['/health', '/api/health']) {
+    const headRes = await fetch(`${baseUrl}${path}`, { method: 'HEAD' });
+    assert.equal(headRes.status, 200);
+    const headBody = await headRes.text();
+    assert.equal(headBody, '');
+
+    const getRes = await api(path);
+    assert.equal(getRes.status, 200);
+    assert.equal(getRes.data.status, 'ok');
+    assert.equal(typeof getRes.data.uptimeSeconds, 'number');
+  }
+});
