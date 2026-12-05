@@ -4,21 +4,39 @@ import { authService } from '../services/authService';
 import { storageService } from '../services/storageService';
 
 const stored = authService.getStoredSession();
+const hasStoredSession = Boolean(stored.token && stored.user);
 
 export const useAuthStore = create((set, get) => ({
   user: stored.user,
   token: stored.token,
-  isAuthenticated: Boolean(stored.token && stored.user),
+  isAuthenticated: hasStoredSession,
   isSubmitting: false,
   isCheckingSession: Boolean(stored.token),
   authError: null,
+  // Top-level screen routing: first-time & logged-out visitors land on 'home'
+  appScreen: hasStoredSession ? 'app' : 'home', // 'home' | 'auth' | 'app'
   authModalOpen: false,
   authModalMode: 'login', // 'login' | 'register'
 
-  openAuthModal: (mode = 'login') =>
-    set({ authModalOpen: true, authModalMode: mode, authError: null }),
+  setAppScreen: (appScreen) => set({ appScreen, authError: null }),
 
-  closeAuthModal: () => set({ authModalOpen: false, authError: null }),
+  enterWorkspaceAsGuest: () =>
+    set({ appScreen: 'app', authModalOpen: false, authError: null }),
+
+  openAuthModal: (mode = 'login') =>
+    set({
+      appScreen: 'auth',
+      authModalOpen: true,
+      authModalMode: mode,
+      authError: null,
+    }),
+
+  closeAuthModal: () =>
+    set((state) => ({
+      authModalOpen: false,
+      authError: null,
+      appScreen: state.appScreen === 'auth' ? 'home' : state.appScreen,
+    })),
 
   setAuthModalMode: (mode) => set({ authModalMode: mode, authError: null }),
 
@@ -72,6 +90,7 @@ export const useAuthStore = create((set, get) => ({
         token: data.token,
         isAuthenticated: true,
         isSubmitting: false,
+        appScreen: 'app',
         authModalOpen: false,
         authError: null,
       });
@@ -106,6 +125,7 @@ export const useAuthStore = create((set, get) => ({
         token: data.token,
         isAuthenticated: true,
         isSubmitting: false,
+        appScreen: 'app',
         authModalOpen: false,
         authError: null,
       });
@@ -125,6 +145,7 @@ export const useAuthStore = create((set, get) => ({
       user: null,
       token: null,
       isAuthenticated: false,
+      appScreen: 'home',
       authError: null,
     });
   },
@@ -136,6 +157,7 @@ export const useAuthStore = create((set, get) => ({
       token: null,
       isAuthenticated: false,
       authError: message || 'Session expired. Please sign in again.',
+      appScreen: 'auth',
       authModalOpen: true,
       authModalMode: 'login',
     });

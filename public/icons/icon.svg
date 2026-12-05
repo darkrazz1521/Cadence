@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
     <linearGradient id="cadenceGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#4F46E5" />
-      <stop offset="100%" stop-color="#4338CA" />
+      <stop offset="0%" stop-color="#F43F5E" />
+      <stop offset="100%" stop-color="#DB2777" />
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="116" fill="url(#cadenceGrad)" />

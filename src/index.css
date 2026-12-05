@@ -7,26 +7,31 @@
 }
 
 :root {
-  --cadence-canvas: #FAFAFC;
+  --cadence-canvas: #FFF9FB;
   --cadence-surface: #FFFFFF;
-  --cadence-surface-subtle: #F4F5F8;
-  --cadence-hairline: rgba(15, 23, 42, 0.07);
-  --cadence-hairline-strong: rgba(15, 23, 42, 0.11);
+  --cadence-surface-blush: #FFF2F6;
+  --cadence-surface-subtle: #FDF1F5;
+  --cadence-ink: #2A1822;
+  --cadence-muted: #6E5361;
+  --cadence-accent: #E11D48;
+  --cadence-accent-soft: #FCE7F3;
+  --cadence-hairline: rgba(190, 24, 93, 0.08);
+  --cadence-hairline-strong: rgba(190, 24, 93, 0.14);
   --cadence-shadow-sm:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 4px 12px -2px rgba(15, 23, 42, 0.03);
+    0 1px 2px rgba(42, 24, 34, 0.04),
+    0 4px 14px -2px rgba(190, 24, 93, 0.045);
   --cadence-shadow-md:
-    0 1px 3px rgba(15, 23, 42, 0.05),
-    0 10px 26px -6px rgba(15, 23, 42, 0.06);
+    0 2px 4px rgba(42, 24, 34, 0.04),
+    0 14px 32px -8px rgba(190, 24, 93, 0.09);
   --cadence-shadow-pill:
-    0 1px 2px rgba(15, 23, 42, 0.06),
-    0 1px 3px rgba(79, 70, 229, 0.06);
+    0 1px 2px rgba(42, 24, 34, 0.06),
+    0 1px 4px rgba(225, 29, 72, 0.08);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: #0f172a;
+    color: var(--cadence-ink);
     background-color: var(--cadence-canvas);
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
@@ -37,10 +42,12 @@
   body {
     overflow-x: hidden;
     min-height: 100dvh;
+    color: var(--cadence-ink);
     background-color: var(--cadence-canvas);
     background-image:
-      radial-gradient(ellipse 75% 42% at 14% -8%, rgba(79, 70, 229, 0.045), transparent),
-      radial-gradient(ellipse 55% 36% at 86% -6%, rgba(14, 165, 233, 0.035), transparent);
+      radial-gradient(ellipse 78% 45% at 14% -8%, rgba(244, 63, 94, 0.065), transparent),
+      radial-gradient(ellipse 62% 38% at 86% -6%, rgba(251, 146, 60, 0.048), transparent),
+      radial-gradient(ellipse 52% 36% at 50% 105%, rgba(236, 72, 153, 0.04), transparent);
     background-attachment: fixed;
   }
 
@@ -49,7 +56,7 @@
   h3,
   h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
 
   button,
@@ -58,7 +65,7 @@
   }
 
   :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid rgba(79, 70, 229, 0.36);
+    outline: 2px solid rgba(225, 29, 72, 0.38);
     outline-offset: 2px;
   }
 }
@@ -73,6 +80,12 @@
   box-shadow: var(--cadence-shadow-sm);
 }
 
+.cadence-surface-blush {
+  background-color: var(--cadence-surface-blush);
+  border: 1px solid var(--cadence-hairline);
+  box-shadow: var(--cadence-shadow-sm);
+}
+
 .cadence-surface-elevated {
   background-color: var(--cadence-surface);
   border: 1px solid var(--cadence-hairline);
@@ -80,21 +93,21 @@
 }
 
 .cadence-keycap {
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
-  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: linear-gradient(180deg, #ffffff 0%, #fff4f7 100%);
+  border: 1px solid rgba(190, 24, 93, 0.12);
   box-shadow:
-    0 1px 0 rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    0 1px 0 rgba(190, 24, 93, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .cadence-busy-stripe {
-  background-color: rgba(241, 245, 249, 0.78);
+  background-color: rgba(253, 242, 248, 0.78);
   background-image: repeating-linear-gradient(
     -45deg,
     transparent,
     transparent 6px,
-    rgba(148, 163, 184, 0.14) 6px,
-    rgba(148, 163, 184, 0.14) 12px
+    rgba(219, 39, 119, 0.1) 6px,
+    rgba(219, 39, 119, 0.1) 12px
   );
   backdrop-filter: blur(4px);
 }
@@ -189,10 +202,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.32);
+  background: rgba(157, 118, 136, 0.34);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.5);
+  background: rgba(190, 24, 93, 0.45);
 }

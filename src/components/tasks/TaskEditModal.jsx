@@ -132,7 +132,7 @@ export function TaskEditModal({ task, onClose }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1822]/20 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <motion.div
@@ -146,12 +146,12 @@ export function TaskEditModal({ task, onClose }) {
         onClick={(e) => e.stopPropagation()}
         className="cadence-surface-elevated w-full max-w-lg rounded-2xl p-5 sm:p-6"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div className="flex items-center justify-between border-b border-rose-100/80 pb-3.5">
           <div>
-            <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900">
+            <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-[#2A1822]">
               Edit & Reschedule Block
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#6E5361]">
               Update details, reschedule times, or extend allocated duration.
             </p>
           </div>
@@ -159,7 +159,7 @@ export function TaskEditModal({ task, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close edit modal"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-[#9D7688] transition hover:bg-[#FFF2F6] hover:text-[#2A1822]"
           >
             <X className="h-4.5 w-4.5" />
           </button>
@@ -167,45 +167,45 @@ export function TaskEditModal({ task, onClose }) {
 
         <form onSubmit={handleSave} className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700">Title</label>
+            <label className="block text-xs font-semibold text-[#2A1822]">Title</label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-indigo-400 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-rose-900/[0.11] px-3 py-2 text-sm text-[#2A1822] focus:border-rose-400 focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700">
+            <label className="block text-xs font-semibold text-[#2A1822]">
               Description (Optional)
             </label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1.5 w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none"
+              className="mt-1.5 w-full resize-none rounded-xl border border-rose-900/[0.11] px-3 py-2 text-sm text-[#2A1822] focus:border-rose-400 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Date</label>
+              <label className="block text-xs font-semibold text-[#2A1822]">Date</label>
               <input
                 type="date"
                 value={dateKey || ''}
                 onChange={(e) => setDateKey(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-rose-900/[0.11] px-3 py-2 text-sm text-[#2A1822] focus:border-rose-400 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Category</label>
+              <label className="block text-xs font-semibold text-[#2A1822]">Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-rose-900/[0.11] bg-white px-3 py-2 text-sm text-[#2A1822] focus:border-rose-400 focus:outline-none"
               >
                 {CATEGORY_PRESETS.map((c) => (
                   <option key={c.id} value={c.label}>
@@ -216,14 +216,14 @@ export function TaskEditModal({ task, onClose }) {
             </div>
 
             <div>
-              <label className="flex items-center gap-1 text-xs font-semibold text-slate-700">
-                <Repeat className="h-3 w-3 text-slate-400" />
+              <label className="flex items-center gap-1 text-xs font-semibold text-[#2A1822]">
+                <Repeat className="h-3 w-3 text-[#9D7688]" />
                 Repeat
               </label>
               <select
                 value={recurrence}
                 onChange={(e) => setRecurrence(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-rose-900/[0.11] bg-white px-3 py-2 text-sm text-[#2A1822] focus:border-rose-400 focus:outline-none"
               >
                 {RECURRENCE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -236,8 +236,8 @@ export function TaskEditModal({ task, onClose }) {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <span className="block text-xs font-semibold text-slate-700">Priority</span>
-              <div className="mt-1.5 inline-flex w-full rounded-xl border border-slate-200 bg-slate-50/70 p-0.5">
+              <span className="block text-xs font-semibold text-[#2A1822]">Priority</span>
+              <div className="mt-1.5 inline-flex w-full rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/70 p-0.5">
                 {PRIORITY_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -245,8 +245,8 @@ export function TaskEditModal({ task, onClose }) {
                     onClick={() => setPriority(opt.id)}
                     className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
                       priority === opt.id
-                        ? 'bg-white text-indigo-700 shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-900'
+                        ? 'bg-white text-[#E11D48] shadow-2xs'
+                        : 'text-[#6E5361] hover:text-[#2A1822]'
                     }`}
                   >
                     {opt.label}
@@ -256,8 +256,8 @@ export function TaskEditModal({ task, onClose }) {
             </div>
 
             <div>
-              <span className="block text-xs font-semibold text-slate-700">Energy Level</span>
-              <div className="mt-1.5 inline-flex w-full rounded-xl border border-slate-200 bg-slate-50/70 p-0.5">
+              <span className="block text-xs font-semibold text-[#2A1822]">Energy Level</span>
+              <div className="mt-1.5 inline-flex w-full rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/70 p-0.5">
                 {ENERGY_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -265,8 +265,8 @@ export function TaskEditModal({ task, onClose }) {
                     onClick={() => setEnergy(opt.id)}
                     className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition ${
                       energy === opt.id
-                        ? 'bg-white text-indigo-700 shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-900'
+                        ? 'bg-white text-[#E11D48] shadow-2xs'
+                        : 'text-[#6E5361] hover:text-[#2A1822]'
                     }`}
                   >
                     {opt.label}
@@ -277,16 +277,16 @@ export function TaskEditModal({ task, onClose }) {
           </div>
 
           {/* Schedule Mode & Time Controls */}
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-3">
+          <div className="rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/65 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+              <div className="inline-flex rounded-lg border border-rose-900/[0.08] bg-white p-0.5">
                 <button
                   type="button"
                   onClick={() => setScheduleMode('window')}
                   className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                     scheduleMode === 'window'
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#E11D48] text-white'
+                      : 'text-[#6E5361] hover:text-[#2A1822]'
                   }`}
                 >
                   Start – End
@@ -296,8 +296,8 @@ export function TaskEditModal({ task, onClose }) {
                   onClick={() => setScheduleMode('duration')}
                   className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                     scheduleMode === 'duration'
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#E11D48] text-white'
+                      : 'text-[#6E5361] hover:text-[#2A1822]'
                   }`}
                 >
                   Duration Only
@@ -310,7 +310,7 @@ export function TaskEditModal({ task, onClose }) {
                     key={ext}
                     type="button"
                     onClick={() => handleQuickExtend(ext)}
-                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-50"
+                    className="rounded-lg border border-rose-900/[0.09] bg-white px-2 py-1 text-[11px] font-semibold text-[#E11D48] transition hover:bg-rose-50"
                   >
                     +{ext}m
                   </button>
@@ -324,18 +324,18 @@ export function TaskEditModal({ task, onClose }) {
                   type="time"
                   value={startHHMM}
                   onChange={(e) => handleStartChange(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
+                  className="rounded-lg border border-rose-900/[0.1] bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-[#2A1822] focus:border-rose-400 focus:outline-none"
                 />
-                <span className="text-slate-400">→</span>
+                <span className="text-rose-300">→</span>
                 <input
                   type="time"
                   value={endHHMM}
                   onChange={(e) => handleEndChange(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
+                  className="rounded-lg border border-rose-900/[0.1] bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-[#2A1822] focus:border-rose-400 focus:outline-none"
                 />
                 {timeValidation.valid && candidateStartIso && candidateEndIso && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
-                    <Clock className="h-3.5 w-3.5 text-indigo-500" />
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#6E5361]">
+                    <Clock className="h-3.5 w-3.5 text-[#E11D48]" />
                     {formatTimeRange(candidateStartIso, candidateEndIso, use12Hour)} (
                     {formatDuration(timeValidation.durationMinutes)})
                   </span>
@@ -350,8 +350,8 @@ export function TaskEditModal({ task, onClose }) {
                     onClick={() => setDurationMinutes(mins)}
                     className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                       durationMinutes === mins
-                        ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                        : 'border-slate-200 bg-white text-slate-600'
+                        ? 'border-rose-300 bg-rose-50 text-[#BE185D]'
+                        : 'border-rose-900/[0.08] bg-white text-[#6E5361]'
                     }`}
                   >
                     {formatDuration(mins)}
@@ -365,7 +365,7 @@ export function TaskEditModal({ task, onClose }) {
                   onChange={(e) =>
                     setDurationMinutes(Math.max(1, Math.min(480, Number(e.target.value) || 1)))
                   }
-                  className="w-18 rounded-lg border border-slate-200 bg-white px-2 py-1 font-[family-name:var(--font-mono)] text-xs text-slate-900"
+                  className="w-18 rounded-lg border border-rose-900/[0.1] bg-white px-2 py-1 font-[family-name:var(--font-mono)] text-xs text-[#2A1822]"
                 />
               </div>
             )}
@@ -401,14 +401,14 @@ export function TaskEditModal({ task, onClose }) {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              className="rounded-xl border border-rose-900/[0.1] px-4 py-2 text-xs font-semibold text-[#6E5361] transition hover:bg-[#FFF2F6]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!title.trim() || (scheduleMode === 'window' && !timeValidation.valid)}
-              className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400"
+              className="rounded-xl bg-[#2A1822] px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#E11D48] disabled:bg-rose-100 disabled:text-rose-300"
             >
               Save Changes
             </button>

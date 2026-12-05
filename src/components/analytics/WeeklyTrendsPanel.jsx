@@ -28,7 +28,7 @@ export function WeeklyTrendsPanel() {
 
   if (isLoadingAnalytics && !multiDayAnalytics) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white py-16 text-xs font-medium text-indigo-600">
+      <div className="cadence-surface flex items-center justify-center gap-2 rounded-2xl py-16 text-xs font-medium text-[#E11D48]">
         <Loader2 className="h-4 w-4 animate-spin" />
         <span>Loading 90-day focus analytics...</span>
       </div>

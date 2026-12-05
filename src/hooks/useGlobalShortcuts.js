@@ -11,6 +11,7 @@ function isEditableElement(target) {
 }
 
 export function useGlobalShortcuts({
+  isAppActive = true,
   editingTask,
   onCloseEditingTask,
   onFocusComposer,
@@ -29,13 +30,23 @@ export function useGlobalShortcuts({
   const setActiveView = useTaskStore((s) => s.setActiveView);
 
   const authModalOpen = useAuthStore((s) => s.authModalOpen);
+  const appScreen = useAuthStore((s) => s.appScreen);
   const closeAuthModal = useAuthStore((s) => s.closeAuthModal);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
       const lowerKey = e.key.toLowerCase();
 
-      // 1. Ctrl+K / Cmd+K toggles Command Palette globally
+      // Only handle global Workspace shortcuts when inside the Workspace screen
+      if (!isAppActive) {
+        if (e.key === 'Escape' && appScreen === 'auth') {
+          e.preventDefault();
+          closeAuthModal();
+        }
+        return;
+      }
+
+      // 1. Ctrl+K / Cmd+K toggles Command Palette globally inside Workspace
       if ((e.ctrlKey || e.metaKey) && !e.altKey && lowerKey === 'k') {
         e.preventDefault();
         setCommandPaletteOpen(!isCommandPaletteOpen);
@@ -128,6 +139,8 @@ export function useGlobalShortcuts({
     isShutdownOpen,
     setShutdownOpen,
     setActiveView,
+    isAppActive,
+    appScreen,
     authModalOpen,
     closeAuthModal,
     editingTask,

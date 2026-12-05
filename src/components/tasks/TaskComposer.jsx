@@ -224,13 +224,13 @@ export function TaskComposer({ inputRef }) {
   return (
     <section
       aria-label="Create new time-blocked task"
-      className="cadence-surface rounded-2xl transition-all duration-200 focus-within:border-indigo-400/75 focus-within:ring-4 focus-within:ring-indigo-500/10"
+      className="cadence-surface rounded-2xl transition-all duration-200 focus-within:border-rose-400/75 focus-within:ring-4 focus-within:ring-rose-500/10"
     >
       <div className="p-3.5 sm:p-4">
         {/* Primary Quick Input Row */}
         <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50/90 text-indigo-600 ring-1 ring-indigo-500/15 transition-colors">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FFF2F6] text-[#E11D48] ring-1 ring-rose-500/15 transition-colors">
               <Plus className="h-4.5 w-4.5" />
             </div>
             <input
@@ -246,14 +246,14 @@ export function TaskComposer({ inputRef }) {
                 }
               }}
               placeholder="Add a task or try shorthand (e.g. DSA Practice 5pm 60m #study)..."
-              className="w-full min-w-0 bg-transparent text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none sm:text-[15px]"
+              className="w-full min-w-0 bg-transparent text-sm font-medium text-[#2A1822] placeholder:font-normal placeholder:text-[#9D7688] focus:outline-none sm:text-[15px]"
             />
           </div>
 
           <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
             {/* Compact duration badge when collapsed */}
             {!isExpanded && (
-              <div className="hidden items-center gap-0.5 rounded-xl border border-slate-900/[0.06] bg-slate-100/75 p-0.5 md:flex">
+              <div className="hidden items-center gap-0.5 rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6] p-0.5 md:flex">
                 {[30, 45, 60].map((mins) => (
                   <button
                     key={mins}
@@ -261,8 +261,8 @@ export function TaskComposer({ inputRef }) {
                     onClick={() => handleSelectDurationPreset(mins)}
                     className={`rounded-lg px-2 py-1 font-[family-name:var(--font-mono)] text-[11px] font-semibold transition ${
                       durationMinutes === mins
-                        ? 'bg-white text-indigo-700 shadow-2xs ring-1 ring-slate-900/[0.05]'
-                        : 'text-slate-500 hover:text-slate-800'
+                        ? 'bg-white text-[#E11D48] shadow-2xs ring-1 ring-rose-900/[0.06]'
+                        : 'text-[#6E5361] hover:text-[#2A1822]'
                     }`}
                   >
                     {mins}m
@@ -274,10 +274,10 @@ export function TaskComposer({ inputRef }) {
             <button
               type="button"
               onClick={() => setIsExpanded((prev) => !prev)}
-              className="flex items-center gap-1 rounded-xl border border-slate-900/[0.08] bg-slate-50/80 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:border-slate-900/[0.14] hover:bg-white hover:text-slate-900"
+              className="flex items-center gap-1 rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/80 px-2.5 py-2 text-xs font-medium text-[#6E5361] transition hover:border-rose-300/80 hover:bg-white hover:text-[#2A1822]"
               aria-expanded={isExpanded}
             >
-              <CalendarClock className="h-3.5 w-3.5 text-slate-500" />
+              <CalendarClock className="h-3.5 w-3.5 text-[#E11D48]" />
               <span>{isExpanded ? 'Less' : 'Schedule & Steps'}</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform duration-200 ${
@@ -294,7 +294,7 @@ export function TaskComposer({ inputRef }) {
                 !title.trim() ||
                 (scheduleMode === 'window' && !parsedQuickAdd.startHHMM && !timeValidation.valid)
               }
-              className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_1px_2px_rgba(79,70,229,0.28),inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none sm:text-sm"
+              className="flex items-center gap-1.5 rounded-xl bg-[#2A1822] px-4 py-2 text-xs font-semibold text-white shadow-[0_2px_8px_rgba(225,29,72,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] transition hover:bg-[#E11D48] disabled:cursor-not-allowed disabled:bg-rose-100 disabled:text-rose-300 disabled:shadow-none sm:text-sm"
             >
               <span>Add Block</span>
             </motion.button>
@@ -309,20 +309,20 @@ export function TaskComposer({ inputRef }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.98 }}
               transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-              className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-indigo-200/70 bg-indigo-50/65 px-3 py-2 text-[11px] text-indigo-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
+              className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-rose-200/80 bg-[#FFF2F6] px-3 py-2 text-[11px] text-[#2A1822] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]"
             >
-              <span className="inline-flex items-center gap-1 font-semibold text-indigo-700">
+              <span className="inline-flex items-center gap-1 font-semibold text-[#E11D48]">
                 <Sparkles className="h-3 w-3" />
                 Smart Add:
               </span>
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-[#2A1822]">
                 &ldquo;{parsedQuickAdd.cleanTitle}&rdquo;
               </span>
               {parsedQuickAdd.startHHMM && (
                 <motion.span
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="rounded-lg border border-indigo-200/70 bg-white px-2 py-0.5 font-[family-name:var(--font-mono)] font-semibold text-indigo-700 shadow-2xs"
+                  className="rounded-lg border border-rose-200/80 bg-white px-2 py-0.5 font-[family-name:var(--font-mono)] font-semibold text-[#E11D48] shadow-2xs"
                 >
                   {formatTimeDisplay(
                     combineDateAndTimeToIso(selectedDate, parsedQuickAdd.startHHMM),
@@ -334,7 +334,7 @@ export function TaskComposer({ inputRef }) {
                 <motion.span
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="rounded-lg border border-slate-900/[0.07] bg-white px-2 py-0.5 font-[family-name:var(--font-mono)] font-semibold text-slate-700 shadow-2xs"
+                  className="rounded-lg border border-rose-900/[0.08] bg-white px-2 py-0.5 font-[family-name:var(--font-mono)] font-semibold text-[#2A1822] shadow-2xs"
                 >
                   {formatDuration(parsedQuickAdd.durationMinutes)}
                 </motion.span>
@@ -343,9 +343,9 @@ export function TaskComposer({ inputRef }) {
                 <motion.span
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-900/[0.07] bg-white px-2 py-0.5 font-medium text-slate-700 shadow-2xs"
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-900/[0.08] bg-white px-2 py-0.5 font-medium text-[#2A1822] shadow-2xs"
                 >
-                  <Tag className="h-2.5 w-2.5 text-indigo-500" />
+                  <Tag className="h-2.5 w-2.5 text-[#E11D48]" />
                   {parsedQuickAdd.category}
                 </motion.span>
               )}
@@ -353,7 +353,7 @@ export function TaskComposer({ inputRef }) {
                 <motion.span
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="rounded-lg border border-rose-200/80 bg-white px-2 py-0.5 font-bold uppercase text-rose-700 shadow-2xs"
+                  className="rounded-lg border border-rose-200/80 bg-white px-2 py-0.5 font-bold uppercase text-[#BE185D] shadow-2xs"
                 >
                   {parsedQuickAdd.priority}
                 </motion.span>
@@ -362,7 +362,7 @@ export function TaskComposer({ inputRef }) {
                 <motion.span
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="rounded-lg border border-violet-200/80 bg-white px-2 py-0.5 font-medium capitalize text-violet-700 shadow-2xs"
+                  className="rounded-lg border border-pink-200/80 bg-white px-2 py-0.5 font-medium capitalize text-[#9D174D] shadow-2xs"
                 >
                   {parsedQuickAdd.energy}
                 </motion.span>
@@ -381,7 +381,7 @@ export function TaskComposer({ inputRef }) {
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden"
             >
-              <div className="mt-3.5 space-y-4 border-t border-slate-100 pt-3.5">
+              <div className="mt-3.5 space-y-4 border-t border-rose-100/80 pt-3.5">
                 {/* Description & Category Row */}
                 <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
                   <input
@@ -389,11 +389,11 @@ export function TaskComposer({ inputRef }) {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Optional notes, goal, or deliverables..."
-                    className="w-full rounded-xl border border-slate-200/80 bg-slate-50/50 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-300 focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-rose-900/[0.1] bg-[#FFF9FB] px-3 py-2 text-sm text-[#2A1822] placeholder:text-[#9D7688] focus:border-rose-300 focus:bg-white focus:outline-none"
                   />
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Tag className="mr-0.5 h-3.5 w-3.5 text-slate-400" />
+                    <Tag className="mr-0.5 h-3.5 w-3.5 text-[#9D7688]" />
                     {CATEGORY_PRESETS.map((cat) => {
                       const active = category === cat.label;
                       return (
@@ -404,7 +404,7 @@ export function TaskComposer({ inputRef }) {
                           className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
                             active
                               ? `${cat.pillBg} ${cat.pillText} ${cat.pillBorder} shadow-2xs`
-                              : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50'
+                              : 'border-rose-900/[0.08] bg-white text-[#6E5361] hover:bg-[#FFF2F6]'
                           }`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${cat.dot}`} />
@@ -416,16 +416,16 @@ export function TaskComposer({ inputRef }) {
                 </div>
 
                 {/* Time-Blocking Controls (FR-06, FR-07, FR-08) */}
-                <div className="rounded-xl border border-slate-200/70 bg-slate-50/60 p-3">
+                <div className="rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/65 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="inline-flex rounded-lg border border-slate-200/80 bg-white p-0.5">
+                    <div className="inline-flex rounded-lg border border-rose-900/[0.08] bg-white p-0.5">
                       <button
                         type="button"
                         onClick={() => setScheduleMode('window')}
                         className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
                           scheduleMode === 'window'
-                            ? 'bg-indigo-600 text-white shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-[#E11D48] text-white shadow-2xs'
+                            : 'text-[#6E5361] hover:text-[#2A1822]'
                         }`}
                       >
                         Start – End Time
@@ -435,8 +435,8 @@ export function TaskComposer({ inputRef }) {
                         onClick={() => setScheduleMode('duration')}
                         className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
                           scheduleMode === 'duration'
-                            ? 'bg-indigo-600 text-white shadow-2xs'
-                            : 'text-slate-600 hover:text-slate-900'
+                            ? 'bg-[#E11D48] text-white shadow-2xs'
+                            : 'text-[#6E5361] hover:text-[#2A1822]'
                         }`}
                       >
                         Fixed Duration Only
@@ -445,7 +445,7 @@ export function TaskComposer({ inputRef }) {
 
                     {/* Quick Duration Presets */}
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-medium text-slate-500">Quick block:</span>
+                      <span className="text-xs font-medium text-[#6E5361]">Quick block:</span>
                       {DURATION_PRESETS.map((mins) => (
                         <button
                           key={mins}
@@ -453,8 +453,8 @@ export function TaskComposer({ inputRef }) {
                           onClick={() => handleSelectDurationPreset(mins)}
                           className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                             durationMinutes === mins
-                              ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                              : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300'
+                              ? 'border-rose-300 bg-rose-50 text-[#BE185D]'
+                              : 'border-rose-900/[0.08] bg-white text-[#6E5361] hover:border-rose-300'
                           }`}
                         >
                           {formatDuration(mins)}
@@ -465,34 +465,34 @@ export function TaskComposer({ inputRef }) {
 
                   {scheduleMode === 'window' ? (
                     <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                      <label className="flex items-center gap-2 text-xs font-medium text-[#6E5361]">
                         <span>Start</span>
                         <input
                           type="time"
                           value={startHHMM}
                           onChange={(e) => handleStartChange(e.target.value)}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
+                          className="rounded-lg border border-rose-900/[0.1] bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-[#2A1822] focus:border-rose-400 focus:outline-none"
                         />
                       </label>
 
-                      <span className="text-slate-400">→</span>
+                      <span className="text-rose-300">→</span>
 
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                      <label className="flex items-center gap-2 text-xs font-medium text-[#6E5361]">
                         <span>End</span>
                         <input
                           type="time"
                           value={endHHMM}
                           onChange={(e) => handleEndChange(e.target.value)}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
+                          className="rounded-lg border border-rose-900/[0.1] bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-[#2A1822] focus:border-rose-400 focus:outline-none"
                         />
                       </label>
 
                       {timeValidation.valid && candidateStartIso && candidateEndIso && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200/80">
-                          <Clock className="h-3.5 w-3.5 text-indigo-500" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-900/[0.08] bg-white px-2.5 py-1 text-xs font-medium text-[#6E5361]">
+                          <Clock className="h-3.5 w-3.5 text-[#E11D48]" />
                           <span>{formatTimeRange(candidateStartIso, candidateEndIso, use12Hour)}</span>
-                          <span className="text-slate-400">·</span>
-                          <span className="font-semibold text-indigo-600">
+                          <span className="text-rose-300">·</span>
+                          <span className="font-semibold text-[#E11D48]">
                             {formatDuration(timeValidation.durationMinutes)}
                           </span>
                         </span>
@@ -500,7 +500,7 @@ export function TaskComposer({ inputRef }) {
                     </div>
                   ) : (
                     <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                      <label className="flex items-center gap-2 text-xs font-medium text-[#6E5361]">
                         <span>Custom minutes:</span>
                         <input
                           type="number"
@@ -510,10 +510,10 @@ export function TaskComposer({ inputRef }) {
                           onChange={(e) =>
                             setDurationMinutes(Math.max(1, Math.min(480, Number(e.target.value) || 1)))
                           }
-                          className="w-20 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-slate-900 focus:border-indigo-400 focus:outline-none"
+                          className="w-20 rounded-lg border border-rose-900/[0.1] bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-xs text-[#2A1822] focus:border-rose-400 focus:outline-none"
                         />
                       </label>
-                      <span className="text-xs text-slate-500">
+                      <span className="text-xs text-[#6E5361]">
                         Unscheduled flexible block ({formatDuration(durationMinutes)})
                       </span>
                     </div>
@@ -542,7 +542,7 @@ export function TaskComposer({ inputRef }) {
                       <button
                         type="button"
                         onClick={handleAutoFitNextSlot}
-                        className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 border border-amber-300/80 transition hover:bg-amber-100"
+                        className="inline-flex items-center gap-1 rounded-md border border-amber-300/80 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100"
                       >
                         <Sparkles className="h-3 w-3" />
                         Auto-fit next slot
@@ -551,10 +551,10 @@ export function TaskComposer({ inputRef }) {
                   )}
 
                   {/* Optional Priority, Energy & Recurrence Selectors */}
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-2.5">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-rose-900/[0.08] pt-2.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                        <Repeat className="h-3.5 w-3.5 text-slate-400" />
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-[#6E5361]">
+                        <Repeat className="h-3.5 w-3.5 text-[#9D7688]" />
                         Repeat:
                       </span>
                       <div className="flex flex-wrap items-center gap-1">
@@ -565,8 +565,8 @@ export function TaskComposer({ inputRef }) {
                             onClick={() => setRecurrence(opt.value)}
                             className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                               recurrence === opt.value
-                                ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-                                : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300'
+                                ? 'border-rose-300 bg-rose-50 text-[#BE185D]'
+                                : 'border-rose-900/[0.08] bg-white text-[#6E5361] hover:border-rose-300'
                             }`}
                           >
                             {opt.label}
@@ -576,7 +576,7 @@ export function TaskComposer({ inputRef }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                      <div className="inline-flex rounded-lg border border-rose-900/[0.08] bg-white p-0.5">
                         {PRIORITY_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
@@ -584,8 +584,8 @@ export function TaskComposer({ inputRef }) {
                             onClick={() => setPriority(opt.id)}
                             className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
                               priority === opt.id
-                                ? 'bg-indigo-600 text-white'
-                                : 'text-slate-500 hover:text-slate-900'
+                                ? 'bg-[#E11D48] text-white'
+                                : 'text-[#6E5361] hover:text-[#2A1822]'
                             }`}
                           >
                             {opt.shortLabel}
@@ -593,7 +593,7 @@ export function TaskComposer({ inputRef }) {
                         ))}
                       </div>
 
-                      <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                      <div className="inline-flex rounded-lg border border-rose-900/[0.08] bg-white p-0.5">
                         {ENERGY_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
@@ -601,8 +601,8 @@ export function TaskComposer({ inputRef }) {
                             onClick={() => setEnergy(opt.id)}
                             className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
                               energy === opt.id
-                                ? 'bg-violet-600 text-white'
-                                : 'text-slate-500 hover:text-slate-900'
+                                ? 'bg-[#DB2777] text-white'
+                                : 'text-[#6E5361] hover:text-[#2A1822]'
                             }`}
                           >
                             {opt.shortLabel}
@@ -620,9 +620,9 @@ export function TaskComposer({ inputRef }) {
                       {draftSubtasks.map((sub, idx) => (
                         <span
                           key={`${sub}-${idx}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-900/[0.08] bg-[#FFF2F6] px-2.5 py-1 text-xs font-medium text-[#2A1822]"
                         >
-                          <span className="text-slate-400">{idx + 1}.</span>
+                          <span className="text-[#9D7688]">{idx + 1}.</span>
                           <span>{sub}</span>
                           <button
                             type="button"
@@ -630,7 +630,7 @@ export function TaskComposer({ inputRef }) {
                               setDraftSubtasks((prev) => prev.filter((_, i) => i !== idx))
                             }
                             aria-label="Remove planned sub-task"
-                            className="text-slate-400 hover:text-rose-600"
+                            className="text-[#9D7688] hover:text-[#E11D48]"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -652,13 +652,13 @@ export function TaskComposer({ inputRef }) {
                         }
                       }}
                       placeholder="Optional: break into sub-tasks (type a step and press Enter)..."
-                      className="flex-1 rounded-xl border border-dashed border-slate-200 bg-transparent px-3 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-indigo-300 focus:outline-none sm:text-sm"
+                      className="flex-1 rounded-xl border border-dashed border-rose-200 bg-transparent px-3 py-1.5 text-xs text-[#2A1822] placeholder:text-[#9D7688] focus:border-rose-400 focus:outline-none sm:text-sm"
                     />
                     {subtaskInput.trim() && (
                       <button
                         type="button"
                         onClick={handleAddDraftSubtask}
-                        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                        className="rounded-lg bg-[#FFF2F6] px-3 py-1.5 text-xs font-semibold text-[#2A1822] transition hover:bg-rose-100"
                       >
                         + Step
                       </button>

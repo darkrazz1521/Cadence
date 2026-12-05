@@ -19,21 +19,21 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
       <section className="cadence-surface rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
+            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#2A1822]">
               Last 7 Days · Planned vs. Actual
             </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-[#6E5361]">
               Daily planned budget compared with logged focus time
             </p>
           </div>
 
-          <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
+          <div className="flex items-center gap-3 text-[11px] font-medium text-[#6E5361]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-xs bg-slate-200" />
+              <span className="h-2.5 w-2.5 rounded-xs bg-rose-100" />
               Planned
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-xs bg-indigo-500" />
+              <span className="h-2.5 w-2.5 rounded-xs bg-[#E11D48]" />
               Actual
             </span>
           </div>
@@ -54,7 +54,7 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
                   day.plannedMinutes
                 )} · Actual: ${formatDuration(day.actualMinutes)}`}
               >
-                <div className="mb-1.5 rounded-full bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 opacity-0 transition-opacity group-hover:opacity-100 tabular-nums">
+                <div className="mb-1.5 rounded-full bg-[#FFF2F6] px-1.5 py-0.5 text-[10px] font-semibold text-[#E11D48] opacity-0 transition-opacity group-hover:opacity-100 tabular-nums">
                   {day.actualMinutes > 0 ? `${day.actualMinutes}m` : '0m'}
                 </div>
 
@@ -67,7 +67,7 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
                       delay: idx * 0.04,
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    className="w-3 rounded-t-md bg-slate-200/90 transition-colors duration-200 group-hover:bg-slate-300 sm:w-4"
+                    className="w-3 rounded-t-md bg-rose-100 transition-colors duration-200 group-hover:bg-rose-200/80 sm:w-4"
                   />
                   <motion.div
                     initial={{ height: '0%' }}
@@ -77,13 +77,13 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
                       delay: idx * 0.04 + 0.05,
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    className="w-3 rounded-t-md bg-indigo-500 shadow-[0_2px_8px_rgba(99,102,241,0.22)] transition-colors duration-200 group-hover:bg-indigo-600 sm:w-4"
+                    className="w-3 rounded-t-md bg-[#E11D48] shadow-[0_2px_8px_rgba(225,29,72,0.24)] transition-colors duration-200 group-hover:bg-[#BE185D] sm:w-4"
                   />
                 </div>
 
                 <div className="mt-2 text-center">
-                  <div className="text-[11px] font-semibold text-slate-700">{day.shortDay}</div>
-                  <div className="text-[10px] text-slate-400">{day.shortDate}</div>
+                  <div className="text-[11px] font-semibold text-[#2A1822]">{day.shortDay}</div>
+                  <div className="text-[10px] text-[#9D7688]">{day.shortDate}</div>
                 </div>
               </div>
             );
@@ -95,18 +95,18 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
       <section className="cadence-surface rounded-2xl p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
+            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#2A1822]">
               Estimation Accuracy Insights
             </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-[#6E5361]">
               How actual focus duration compares against your planned time blocks
             </p>
           </div>
-          <Gauge className="h-4.5 w-4.5 text-indigo-500" />
+          <Gauge className="h-4.5 w-4.5 text-[#E11D48]" />
         </div>
 
         {estimationAccuracy.length === 0 ? (
-          <div className="flex h-40 items-center justify-center text-center text-xs text-slate-400">
+          <div className="flex h-40 items-center justify-center text-center text-xs text-[#9D7688]">
             Complete or log focus time on scheduled tasks to unlock per-category estimation trends.
           </div>
         ) : (
@@ -119,16 +119,16 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
               return (
                 <div
                   key={item.category}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/60 bg-slate-50/70 px-3.5 py-2.5 transition-all duration-150 hover:bg-white hover:shadow-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-900/[0.07] bg-[#FFF2F6]/55 px-3.5 py-2.5 transition-all duration-150 hover:bg-white hover:shadow-xs"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className={`h-2 w-2 rounded-full ${catStyle.dot}`} />
-                      <span className="text-xs font-semibold text-slate-900">
+                      <span className="text-xs font-semibold text-[#2A1822]">
                         {item.insightText}
                       </span>
                     </div>
-                    <p className="mt-0.5 pl-4 text-[11px] text-slate-500 tabular-nums">
+                    <p className="mt-0.5 pl-4 text-[11px] text-[#6E5361] tabular-nums">
                       {formatDuration(item.totalActualMinutes)} actual vs.{' '}
                       {formatDuration(item.totalPlannedMinutes)} planned · {item.sampleCount} block
                       {item.sampleCount === 1 ? '' : 's'}
@@ -140,7 +140,7 @@ export function WeeklyTrendsChart({ last7Days = [], estimationAccuracy = [] }) {
                       isOver
                         ? 'border-amber-200 bg-amber-50 text-amber-800'
                         : isUnder
-                        ? 'border-sky-200 bg-sky-50 text-sky-700'
+                        ? 'border-rose-200 bg-rose-50 text-[#BE185D]'
                         : 'border-emerald-200 bg-emerald-50 text-emerald-700'
                     }`}
                   >

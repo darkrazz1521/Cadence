@@ -48,11 +48,11 @@ function SubtaskItemRow({
       whileDrag={{
         scale: 1.015,
         backgroundColor: '#ffffff',
-        boxShadow: '0 8px 22px -4px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06)',
+        boxShadow: '0 10px 24px -6px rgba(190, 24, 93, 0.16), 0 2px 6px rgba(42, 24, 34, 0.06)',
         zIndex: 20,
       }}
       transition={{ duration: 0.16 }}
-      className="group relative flex items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 transition-colors hover:border-slate-900/[0.05] hover:bg-slate-900/[0.025]"
+      className="group relative flex items-center gap-2 rounded-xl border border-transparent px-2 py-1.5 transition-colors hover:border-rose-900/[0.06] hover:bg-rose-900/[0.025]"
     >
       {/* Drag Handle */}
       <button
@@ -60,7 +60,7 @@ function SubtaskItemRow({
         onPointerDown={(e) => dragControls.start(e)}
         aria-label="Drag to reorder sub-task"
         title="Drag to reorder"
-        className="flex h-5 w-4 shrink-0 cursor-grab items-center justify-center text-slate-300 transition hover:text-slate-500 active:cursor-grabbing"
+        className="flex h-5 w-4 shrink-0 cursor-grab items-center justify-center text-rose-300 transition hover:text-[#6E5361] active:cursor-grabbing"
       >
         <GripVertical className="h-3.5 w-3.5" />
       </button>
@@ -73,8 +73,8 @@ function SubtaskItemRow({
         aria-label={subtask.isCompleted ? 'Mark sub-task incomplete' : 'Mark sub-task complete'}
         className={`flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-md border transition-colors ${
           subtask.isCompleted
-            ? 'border-indigo-600 bg-indigo-600 text-white shadow-[0_1px_3px_rgba(79,70,229,0.28)]'
-            : 'border-slate-300 bg-white text-transparent hover:border-indigo-400'
+            ? 'border-[#E11D48] bg-[#E11D48] text-white shadow-[0_1px_4px_rgba(225,29,72,0.3)]'
+            : 'border-rose-300/80 bg-white text-transparent hover:border-[#E11D48]'
         }`}
       >
         <AnimatePresence initial={false}>
@@ -108,7 +108,7 @@ function SubtaskItemRow({
             }}
             onBlur={handleSaveEdit}
             autoFocus
-            className="w-full rounded-md border border-indigo-300 bg-white px-2 py-0.5 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="w-full rounded-md border border-rose-300 bg-white px-2 py-0.5 text-sm text-[#2A1822] outline-none focus:ring-2 focus:ring-rose-500/20"
           />
           <button
             type="button"
@@ -117,7 +117,7 @@ function SubtaskItemRow({
               setDraftTitle(subtask.title);
               setIsEditing(false);
             }}
-            className="rounded p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-600"
+            className="rounded p-1 text-[#9D7688] hover:bg-rose-100/60 hover:text-[#2A1822]"
             aria-label="Cancel edit"
           >
             <X className="h-3.5 w-3.5" />
@@ -130,7 +130,7 @@ function SubtaskItemRow({
             setIsEditing(true);
           }}
           className={`flex-1 text-sm leading-snug transition ${
-            subtask.isCompleted ? 'text-slate-400 line-through' : 'text-slate-700'
+            subtask.isCompleted ? 'text-[#9D7688] line-through' : 'text-[#2A1822]'
           }`}
         >
           {subtask.title}
@@ -201,8 +201,8 @@ export function SubtaskList({ task }) {
   };
 
   return (
-    <div className="mt-3.5 border-t border-slate-900/[0.06] pt-3 pl-5 sm:pl-8">
-      <div className="border-l-2 border-slate-900/[0.07] pl-3 sm:pl-4">
+    <div className="mt-3.5 border-t border-rose-900/[0.07] pt-3 pl-5 sm:pl-8">
+      <div className="border-l-2 border-rose-200/75 pl-3 sm:pl-4">
         {task.subtasks.length > 0 && (
           <Reorder.Group
             axis="y"
@@ -229,15 +229,15 @@ export function SubtaskList({ task }) {
         {/* Inline Quick Add Sub-task */}
         <form
           onSubmit={handleAdd}
-          className="mt-2 flex items-center gap-2 rounded-xl border border-slate-900/[0.05] bg-slate-50/75 px-2.5 py-1 transition focus-within:border-indigo-300/75 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/10"
+          className="mt-2 flex items-center gap-2 rounded-xl border border-rose-900/[0.07] bg-[#FFF2F6]/65 px-2.5 py-1 transition focus-within:border-rose-300 focus-within:bg-white focus-within:ring-2 focus-within:ring-rose-500/10"
         >
-          <Plus className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <Plus className="h-3.5 w-3.5 shrink-0 text-[#9D7688]" />
           <input
             type="text"
             value={newSubtaskTitle}
             onChange={(e) => setNewSubtaskTitle(e.target.value)}
             placeholder="Add a sub-task and press Enter..."
-            className="flex-1 bg-transparent py-1 text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
+            className="flex-1 bg-transparent py-1 text-sm text-[#2A1822] placeholder:text-[#9D7688] focus:outline-none"
           />
           <AnimatePresence initial={false}>
             {newSubtaskTitle.trim() && (
@@ -247,7 +247,7 @@ export function SubtaskList({ task }) {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
                 whileTap={{ scale: 0.96 }}
-                className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-700"
+                className="rounded-lg bg-[#E11D48] px-2.5 py-1 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#BE185D]"
               >
                 Add
               </motion.button>

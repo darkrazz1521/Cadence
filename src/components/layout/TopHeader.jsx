@@ -75,6 +75,7 @@ export function TopHeader({ timerState }) {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const openAuthModal = useAuthStore((s) => s.openAuthModal);
+  const setAppScreen = useAuthStore((s) => s.setAppScreen);
   const logout = useAuthStore((s) => s.logout);
 
   const { permission, requestPermission, isGranted, isDenied, isUnsupported } =
@@ -106,33 +107,38 @@ export function TopHeader({ timerState }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-slate-900/[0.07] bg-white/80 backdrop-blur-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <header className="sticky top-0 z-30 w-full border-b border-rose-900/[0.08] bg-[#FFF9FB]/82 backdrop-blur-xl shadow-[0_1px_2px_rgba(42,24,34,0.03)]">
       {/* Primary Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
-        {/* Left: Brand & Date Navigation */}
+        {/* Left: Brand (clickable -> Home) & Date Navigation */}
         <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-600 text-white shadow-[0_2px_8px_-1px_rgba(79,70,229,0.35),inset_0_1px_0_rgba(255,255,255,0.22)]">
+          <button
+            type="button"
+            onClick={() => setAppScreen('home')}
+            title="Return to Cadence Home"
+            className="group flex items-center gap-2.5 text-left transition-opacity hover:opacity-85"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#F43F5E] to-[#DB2777] text-white shadow-[0_3px_10px_-2px_rgba(225,29,72,0.42),inset_0_1px_0_rgba(255,255,255,0.22)] transition-transform duration-150 group-hover:scale-[1.03]">
               <Layers className="h-4.5 w-4.5" />
             </div>
             <div>
-              <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-[-0.02em] text-slate-900">
+              <span className="font-[family-name:var(--font-display)] text-base font-bold tracking-[-0.025em] text-[#2A1822]">
                 Cadence
               </span>
-              <span className="hidden text-[11px] font-medium text-slate-400 sm:block">
+              <span className="hidden text-[11px] font-medium text-[#6E5361] sm:block">
                 Time-Blocking Workspace
               </span>
             </div>
-          </div>
+          </button>
 
-          <div className="hidden h-5 w-px bg-slate-900/[0.08] sm:block" />
+          <div className="hidden h-5 w-px bg-rose-900/[0.09] sm:block" />
 
-          <div className="flex items-center gap-0.5 rounded-full border border-slate-900/[0.07] bg-slate-100/75 p-0.5 shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center gap-0.5 rounded-full border border-rose-900/[0.08] bg-[#FFF2F6]/85 p-0.5 shadow-[inset_0_1px_1px_rgba(42,24,34,0.025)]">
             <button
               type="button"
               onClick={() => setSelectedDate(shiftDateKey(selectedDate, -1))}
               aria-label="Previous day"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 transition hover:bg-white hover:text-slate-900 hover:shadow-xs"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#6E5361] transition hover:bg-white hover:text-[#2A1822] hover:shadow-xs"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -140,13 +146,13 @@ export function TopHeader({ timerState }) {
             <button
               type="button"
               onClick={() => setSelectedDate(todayKey)}
-              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-white hover:text-indigo-600 hover:shadow-2xs"
+              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-[#6E5361] transition hover:bg-white hover:text-[#E11D48] hover:shadow-2xs"
               title="Jump to Today"
             >
-              <Calendar className="h-3.5 w-3.5 text-indigo-500" />
-              <span className="font-semibold tracking-tight text-slate-900">{heading.relative}</span>
-              <span className="text-slate-400">·</span>
-              <span className="font-[family-name:var(--font-mono)] text-[11.5px] text-slate-500 tabular-nums">
+              <Calendar className="h-3.5 w-3.5 text-[#E11D48]" />
+              <span className="font-semibold tracking-tight text-[#2A1822]">{heading.relative}</span>
+              <span className="text-rose-300">·</span>
+              <span className="font-[family-name:var(--font-mono)] text-[11.5px] text-[#6E5361] tabular-nums">
                 {heading.full}
               </span>
             </button>
@@ -155,7 +161,7 @@ export function TopHeader({ timerState }) {
               type="button"
               onClick={() => setSelectedDate(shiftDateKey(selectedDate, 1))}
               aria-label="Next day"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 transition hover:bg-white hover:text-slate-900 hover:shadow-xs"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[#6E5361] transition hover:bg-white hover:text-[#2A1822] hover:shadow-xs"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -164,7 +170,7 @@ export function TopHeader({ timerState }) {
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayKey)}
-                className="ml-0.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-100"
+                className="ml-0.5 rounded-full bg-rose-100/80 px-2.5 py-1 text-[11px] font-semibold text-[#BE185D] transition hover:bg-rose-200/70"
               >
                 Today
               </button>
@@ -178,23 +184,23 @@ export function TopHeader({ timerState }) {
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50/90 py-1 pl-3 pr-1.5 shadow-xs"
+              className="flex items-center gap-2 rounded-full border border-rose-200 bg-[#FFF2F6] py-1 pl-3 pr-1.5 shadow-xs"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
                   activeSession.status === 'running'
                     ? activeSession.phase === 'break'
                       ? 'animate-pulse bg-teal-500'
-                      : 'animate-pulse bg-indigo-600'
+                      : 'animate-pulse bg-[#E11D48]'
                     : activeSession.status === 'completed_alert'
                     ? 'bg-emerald-500'
                     : 'bg-amber-500'
                 }`}
               />
-              <span className="max-w-[120px] truncate text-xs font-medium text-indigo-950">
+              <span className="max-w-[120px] truncate text-xs font-medium text-[#2A1822]">
                 {activeSession.phase === 'break' ? `Break · ${activeTask.title}` : activeTask.title}
               </span>
-              <span className="font-[family-name:var(--font-mono)] text-xs font-semibold tabular-nums text-indigo-700">
+              <span className="font-[family-name:var(--font-mono)] text-xs font-semibold tabular-nums text-[#E11D48]">
                 {activeSession.status === 'completed_alert' ? '00:00' : miniCountdown}
               </span>
               {activeSession.status === 'running' && (
@@ -202,7 +208,7 @@ export function TopHeader({ timerState }) {
                   type="button"
                   onClick={pauseFocus}
                   aria-label="Pause focus timer"
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-indigo-700 shadow-xs transition hover:bg-indigo-100"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#E11D48] shadow-xs transition hover:bg-rose-50"
                 >
                   <Pause className="h-3 w-3" />
                 </button>
@@ -212,7 +218,7 @@ export function TopHeader({ timerState }) {
                   type="button"
                   onClick={resumeFocus}
                   aria-label="Resume focus timer"
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xs transition hover:bg-indigo-700"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E11D48] text-white shadow-xs transition hover:bg-[#BE185D]"
                 >
                   <Play className="h-3 w-3" />
                 </button>
@@ -220,7 +226,7 @@ export function TopHeader({ timerState }) {
               <button
                 type="button"
                 onClick={() => setFocusOverlayOpen(true)}
-                className="flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-indigo-700"
+                className="flex items-center gap-1 rounded-full bg-[#E11D48] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#BE185D]"
               >
                 <Maximize2 className="h-3 w-3" />
                 <span>Focus</span>
@@ -229,17 +235,17 @@ export function TopHeader({ timerState }) {
           )}
 
           {/* Grouped Secondary Utility Capsule (12h/24h · Sound · Alerts) */}
-          <div className="inline-flex items-center gap-0.5 rounded-full border border-slate-900/[0.07] bg-slate-100/75 p-0.5 shadow-[inset_0_1px_1px_rgba(15,23,42,0.03)]">
+          <div className="inline-flex items-center gap-0.5 rounded-full border border-rose-900/[0.08] bg-[#FFF2F6]/85 p-0.5 shadow-[inset_0_1px_1px_rgba(42,24,34,0.025)]">
             <button
               type="button"
               onClick={toggleTimeFormat}
-              className="rounded-full px-2.5 py-1 font-[family-name:var(--font-mono)] text-[11px] font-semibold text-slate-600 transition hover:bg-white hover:text-slate-900 hover:shadow-2xs"
+              className="rounded-full px-2.5 py-1 font-[family-name:var(--font-mono)] text-[11px] font-semibold text-[#6E5361] transition hover:bg-white hover:text-[#2A1822] hover:shadow-2xs"
               title="Switch between 12-hour and 24-hour clock display"
             >
               {preferences.use12Hour ? '12h' : '24h'}
             </button>
 
-            <span className="h-3 w-px bg-slate-900/[0.08]" />
+            <span className="h-3 w-px bg-rose-900/[0.09]" />
 
             <button
               type="button"
@@ -248,12 +254,12 @@ export function TopHeader({ timerState }) {
               title={preferences.soundEnabled ? 'Completion chime: On' : 'Completion chime: Muted'}
               className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition ${
                 preferences.soundEnabled
-                  ? 'text-slate-700 hover:bg-white hover:text-slate-900 hover:shadow-2xs'
-                  : 'text-slate-400 hover:bg-white/70 hover:text-slate-600'
+                  ? 'text-[#2A1822] hover:bg-white hover:text-[#E11D48] hover:shadow-2xs'
+                  : 'text-[#9D7688] hover:bg-white/70 hover:text-[#6E5361]'
               }`}
             >
               {preferences.soundEnabled ? (
-                <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
+                <Volume2 className="h-3.5 w-3.5 text-[#E11D48]" />
               ) : (
                 <VolumeX className="h-3.5 w-3.5" />
               )}
@@ -264,7 +270,7 @@ export function TopHeader({ timerState }) {
 
             {!isUnsupported && (
               <>
-                <span className="h-3 w-px bg-slate-900/[0.08]" />
+                <span className="h-3 w-px bg-rose-900/[0.09]" />
                 <button
                   type="button"
                   onClick={permission === 'default' ? requestPermission : undefined}
@@ -281,7 +287,7 @@ export function TopHeader({ timerState }) {
                       ? 'cursor-default bg-emerald-500/10 text-emerald-700'
                       : isDenied
                       ? 'cursor-default bg-amber-500/10 text-amber-700'
-                      : 'text-indigo-700 hover:bg-white hover:shadow-2xs'
+                      : 'text-[#E11D48] hover:bg-white hover:shadow-2xs'
                   }`}
                 >
                   {isGranted ? (
@@ -301,12 +307,12 @@ export function TopHeader({ timerState }) {
 
           {/* Auth / Cloud Sync Account Controls */}
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-1.5 rounded-full border border-indigo-200/70 bg-indigo-50/70 py-1 pl-2.5 pr-1 shadow-[0_1px_2px_rgba(79,70,229,0.06)]">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-indigo-950">
+            <div className="flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-[#FFF2F6] py-1 pl-2.5 pr-1 shadow-[0_1px_2px_rgba(225,29,72,0.06)]">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#2A1822]">
                 {isLoadingTasks || isSyncing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E11D48]" />
                 ) : (
-                  <Cloud className="h-3.5 w-3.5 text-indigo-600" />
+                  <Cloud className="h-3.5 w-3.5 text-[#E11D48]" />
                 )}
                 <span className="max-w-[100px] truncate">{user.name}</span>
               </span>
@@ -315,7 +321,7 @@ export function TopHeader({ timerState }) {
                 onClick={handleLogout}
                 aria-label="Sign out"
                 title="Sign Out"
-                className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-2xs ring-1 ring-slate-900/[0.05] transition hover:bg-rose-50 hover:text-rose-700"
+                className="flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6E5361] shadow-2xs ring-1 ring-rose-900/[0.06] transition hover:bg-rose-50 hover:text-[#E11D48]"
               >
                 <LogOut className="h-3 w-3" />
                 <span className="hidden sm:inline">Logout</span>
@@ -325,7 +331,7 @@ export function TopHeader({ timerState }) {
             <button
               type="button"
               onClick={() => openAuthModal('login')}
-              className="flex items-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_1px_3px_rgba(15,23,42,0.18)] transition hover:-translate-y-px hover:bg-indigo-600 active:translate-y-0"
+              className="flex items-center gap-1.5 rounded-full bg-[#2A1822] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_2px_6px_rgba(42,24,34,0.18)] transition hover:-translate-y-px hover:bg-[#E11D48] active:translate-y-0"
             >
               <LogIn className="h-3.5 w-3.5" />
               <span>Sign In</span>
@@ -335,12 +341,12 @@ export function TopHeader({ timerState }) {
       </div>
 
       {/* Sub-Navigation Bar: Sliding Spring View Tabs + Quick Actions + Daily Metrics */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-900/[0.05] bg-[#FAFAFC]/75 px-4 py-2 sm:px-6 lg:px-10">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rose-900/[0.06] bg-[#FFF9FB]/75 px-4 py-2 sm:px-6 lg:px-10">
         {/* Workspace / Hourly Timeline / Day Summary Switcher + Inbox, Routines, Command, Shutdown */}
         <div className="flex flex-wrap items-center gap-2">
           <nav
             aria-label="Workspace views"
-            className="inline-flex items-center gap-0.5 rounded-xl border border-slate-900/[0.06] bg-slate-100/80 p-1"
+            className="inline-flex items-center gap-0.5 rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6] p-1"
           >
             {VIEW_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -351,19 +357,19 @@ export function TopHeader({ timerState }) {
                   type="button"
                   onClick={() => setActiveView(tab.id)}
                   className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    active ? 'text-slate-900' : 'text-slate-500 hover:text-slate-800'
+                    active ? 'text-[#2A1822]' : 'text-[#6E5361] hover:text-[#2A1822]'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="activeViewPill"
                       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-lg bg-white shadow-[0_1px_3px_rgba(15,23,42,0.08),0_1px_2px_rgba(79,70,229,0.05)] ring-1 ring-slate-900/[0.04]"
+                      className="cadence-surface absolute inset-0 rounded-lg"
                     />
                   )}
                   <Icon
                     className={`relative z-10 h-3.5 w-3.5 transition-colors ${
-                      active ? 'text-indigo-600' : 'text-slate-400'
+                      active ? 'text-[#E11D48]' : 'text-[#9D7688]'
                     }`}
                   />
                   <span className="relative z-10">{tab.label}</span>
@@ -375,12 +381,12 @@ export function TopHeader({ timerState }) {
           <button
             type="button"
             onClick={() => setInboxOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.07] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-indigo-300/70 hover:text-indigo-700 hover:shadow-xs"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-900/[0.08] bg-white px-3 py-1.5 text-xs font-semibold text-[#2A1822] shadow-[0_1px_2px_rgba(42,24,34,0.03)] transition hover:border-rose-300/80 hover:text-[#E11D48] hover:shadow-xs"
           >
-            <Inbox className="h-3.5 w-3.5 text-indigo-500" />
+            <Inbox className="h-3.5 w-3.5 text-[#E11D48]" />
             <span>Inbox</span>
             {inboxTasks.length > 0 && (
-              <span className="rounded-full bg-indigo-50 px-1.5 py-0.2 font-[family-name:var(--font-mono)] text-[10px] font-bold text-indigo-700 tabular-nums">
+              <span className="rounded-full bg-rose-50 px-1.5 py-0.2 font-[family-name:var(--font-mono)] text-[10px] font-bold text-[#BE185D] tabular-nums">
                 {inboxTasks.length}
               </span>
             )}
@@ -389,9 +395,9 @@ export function TopHeader({ timerState }) {
           <button
             type="button"
             onClick={() => setTemplatesOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.07] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-indigo-300/70 hover:text-indigo-700 hover:shadow-xs"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-900/[0.08] bg-white px-3 py-1.5 text-xs font-semibold text-[#2A1822] shadow-[0_1px_2px_rgba(42,24,34,0.03)] transition hover:border-rose-300/80 hover:text-[#E11D48] hover:shadow-xs"
           >
-            <Bookmark className="h-3.5 w-3.5 text-indigo-500" />
+            <Bookmark className="h-3.5 w-3.5 text-[#E11D48]" />
             <span>Routines</span>
           </button>
 
@@ -399,15 +405,15 @@ export function TopHeader({ timerState }) {
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
             title="Open Command Palette (Ctrl+K or Cmd+K)"
-            className="group inline-flex items-center gap-2 rounded-xl border border-slate-900/[0.08] bg-slate-50/90 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition duration-150 hover:-translate-y-px hover:border-slate-900/[0.14] hover:bg-white hover:text-slate-900 hover:shadow-xs active:translate-y-0"
+            className="group inline-flex items-center gap-2 rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/70 px-3 py-1.5 text-xs font-medium text-[#6E5361] shadow-[0_1px_2px_rgba(42,24,34,0.03)] transition duration-150 hover:-translate-y-px hover:border-rose-300/80 hover:bg-white hover:text-[#2A1822] hover:shadow-xs active:translate-y-0"
           >
-            <Search className="h-3.5 w-3.5 text-indigo-500 transition-transform group-hover:scale-105" />
+            <Search className="h-3.5 w-3.5 text-[#E11D48] transition-transform group-hover:scale-105" />
             <span className="hidden md:inline">Command</span>
             <span className="inline-flex items-center gap-0.5">
-              <kbd className="cadence-keycap rounded-[5px] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold text-slate-500">
+              <kbd className="cadence-keycap rounded-[5px] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold text-[#6E5361]">
                 Ctrl
               </kbd>
-              <kbd className="cadence-keycap rounded-[5px] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold text-slate-700">
+              <kbd className="cadence-keycap rounded-[5px] px-1.5 py-0.5 font-[family-name:var(--font-mono)] text-[10px] font-semibold text-[#2A1822]">
                 K
               </kbd>
             </span>
@@ -417,9 +423,9 @@ export function TopHeader({ timerState }) {
             type="button"
             onClick={() => setShutdownOpen(true)}
             title="Guided End-of-Day Shutdown & Reflection"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/[0.07] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-indigo-300/70 hover:text-indigo-700 hover:shadow-xs"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-900/[0.08] bg-white px-3 py-1.5 text-xs font-semibold text-[#2A1822] shadow-[0_1px_2px_rgba(42,24,34,0.03)] transition hover:border-rose-300/80 hover:text-[#E11D48] hover:shadow-xs"
           >
-            <Moon className="h-3.5 w-3.5 text-indigo-500" />
+            <Moon className="h-3.5 w-3.5 text-[#E11D48]" />
             <span className="hidden sm:inline">Shutdown</span>
           </button>
 
@@ -427,7 +433,7 @@ export function TopHeader({ timerState }) {
             <button
               type="button"
               onClick={promptInstall}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-[#BE185D] transition hover:bg-rose-100"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Install App</span>
@@ -436,25 +442,25 @@ export function TopHeader({ timerState }) {
         </div>
 
         {/* Daily Metrics & Persistence Mode Pill */}
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[#6E5361]">
           <div className="hidden items-center gap-3 sm:flex">
             <span>
-              <strong className="font-[family-name:var(--font-mono)] font-semibold text-slate-900 tabular-nums">
+              <strong className="font-[family-name:var(--font-mono)] font-semibold text-[#2A1822] tabular-nums">
                 {completedCount}/{dateTasks.length}
               </strong>{' '}
               done
             </span>
-            <span className="h-3 w-px bg-slate-900/[0.08]" />
+            <span className="h-3 w-px bg-rose-900/[0.09]" />
             <span className="flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5 text-slate-400" />
-              <strong className="font-[family-name:var(--font-mono)] font-semibold text-slate-900 tabular-nums">
+              <Clock className="h-3.5 w-3.5 text-[#9D7688]" />
+              <strong className="font-[family-name:var(--font-mono)] font-semibold text-[#2A1822] tabular-nums">
                 {formatDuration(totalPlannedMins)}
               </strong>{' '}
               planned
             </span>
-            <span className="h-3 w-px bg-slate-900/[0.08]" />
+            <span className="h-3 w-px bg-rose-900/[0.09]" />
             <span>
-              <strong className="font-[family-name:var(--font-mono)] font-semibold text-indigo-600 tabular-nums">
+              <strong className="font-[family-name:var(--font-mono)] font-semibold text-[#E11D48] tabular-nums">
                 {formatActualSeconds(totalActualSecs)}
               </strong>{' '}
               focused
@@ -474,7 +480,7 @@ export function TopHeader({ timerState }) {
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
                   !isOnline
                     ? 'border-amber-200 bg-amber-50 text-amber-800'
-                    : 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                    : 'border-rose-200 bg-rose-50 text-[#BE185D]'
                 }`}
               >
                 {!isOnline ? (
@@ -500,8 +506,8 @@ export function TopHeader({ timerState }) {
               </span>
             )
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-500">
-              <HardDrive className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-900/[0.09] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6E5361]">
+              <HardDrive className="h-3 w-3 text-[#9D7688]" />
               <span>Guest (Local)</span>
             </span>
           )}

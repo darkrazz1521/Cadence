@@ -58,14 +58,14 @@ export function getStatusMeta(status) {
     case 'in_progress':
       return {
         label: 'In Progress',
-        badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
-        dotClass: 'bg-indigo-500',
+        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        dotClass: 'bg-rose-500',
       };
     default:
       return {
         label: 'Scheduled',
-        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200/80',
-        dotClass: 'bg-slate-400',
+        badgeClass: 'bg-[#FFF2F6] text-[#6E5361] border-rose-200/60',
+        dotClass: 'bg-rose-300',
       };
   }
 }
@@ -78,7 +78,7 @@ export function getPriorityMeta(priority) {
         label: 'P1 High',
         shortLabel: 'P1',
         rank: 1,
-        badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        badgeClass: 'bg-rose-100/90 text-rose-800 border-rose-300/80',
       };
     case 'p3':
       return {
@@ -86,7 +86,7 @@ export function getPriorityMeta(priority) {
         label: 'P3 Low',
         shortLabel: 'P3',
         rank: 3,
-        badgeClass: 'bg-slate-100 text-slate-600 border-slate-200/80',
+        badgeClass: 'bg-stone-100 text-stone-600 border-stone-200/80',
       };
     default:
       return {
@@ -112,6 +112,6 @@ export function getEnergyMeta(energy) {
     id: 'deep',
     label: 'Deep Focus',
     shortLabel: 'Deep',
-    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200/80',
+    badgeClass: 'bg-pink-50 text-pink-700 border-pink-200/80',
   };
 }

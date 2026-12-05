@@ -39,7 +39,7 @@ export function LinkifiedText({ text, linkClassName = '' }) {
   const parts = String(text).split(URL_SPLIT_REGEX);
   const resolvedLinkClass =
     linkClassName ||
-    'font-medium text-indigo-600 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-700 break-all';
+    'font-medium text-[#E11D48] underline decoration-rose-300 underline-offset-2 hover:text-[#BE185D] break-all';
 
   return parts.map((part, idx) => {
     if (!part) return null;

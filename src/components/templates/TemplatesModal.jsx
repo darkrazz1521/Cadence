@@ -90,7 +90,7 @@ export function TemplatesModal() {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/20 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1822]/20 p-4 backdrop-blur-sm"
       onClick={() => setTemplatesOpen(false)}
     >
       <motion.div
@@ -105,16 +105,16 @@ export function TemplatesModal() {
         aria-label="Daily Routine Templates"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
+        <div className="flex items-center justify-between border-b border-rose-100/80 px-5 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFF2F6] text-[#E11D48]">
               <Layers className="h-4.5 w-4.5" />
             </div>
             <div>
-              <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-slate-900">
+              <h2 className="font-[family-name:var(--font-display)] text-base font-bold text-[#2A1822]">
                 Daily Routine Templates
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#6E5361]">
                 Save reusable routines and apply them to any day without duplicates.
               </p>
             </div>
@@ -124,7 +124,7 @@ export function TemplatesModal() {
             type="button"
             onClick={() => setTemplatesOpen(false)}
             aria-label="Close routines modal"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1.5 text-[#9D7688] transition hover:bg-[#FFF2F6] hover:text-[#2A1822]"
           >
             <X className="h-4.5 w-4.5" />
           </button>
@@ -140,16 +140,16 @@ export function TemplatesModal() {
           )}
 
           {/* Save Current Day as Routine */}
-          <section className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+          <section className="rounded-2xl border border-rose-900/[0.08] bg-[#FFF2F6]/65 p-4">
             <div className="flex items-center gap-2">
-              <BookmarkPlus className="h-4 w-4 text-indigo-600" />
-              <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
+              <BookmarkPlus className="h-4 w-4 text-[#E11D48]" />
+              <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#2A1822]">
                 Save {heading.relative} ({heading.full}) as Routine
               </h3>
             </div>
 
             {dateTasks.length === 0 ? (
-              <p className="mt-2.5 text-xs text-slate-500">
+              <p className="mt-2.5 text-xs text-[#6E5361]">
                 Add at least one task to {heading.relative} first, then save it as a reusable
                 routine.
               </p>
@@ -161,18 +161,18 @@ export function TemplatesModal() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Routine name (e.g., Weekday Study Routine)"
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none sm:text-sm"
+                    className="rounded-xl border border-rose-900/[0.1] bg-white px-3 py-2 text-xs text-[#2A1822] placeholder:text-[#9D7688] focus:border-rose-400 focus:outline-none sm:text-sm"
                   />
                   <input
                     type="text"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Optional short note..."
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none sm:text-sm"
+                    className="rounded-xl border border-rose-900/[0.1] bg-white px-3 py-2 text-xs text-[#2A1822] placeholder:text-[#9D7688] focus:border-rose-400 focus:outline-none sm:text-sm"
                   />
                 </div>
 
-                <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200/70 bg-white p-2.5">
+                <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-rose-900/[0.08] bg-white p-2.5">
                   {dateTasks.map((task) => {
                     const checked = selectedTaskIds.includes(task.id);
                     return (
@@ -180,23 +180,23 @@ export function TemplatesModal() {
                         key={task.id}
                         type="button"
                         onClick={() => toggleTaskSelection(task.id)}
-                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-slate-50"
+                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition hover:bg-[#FFF2F6]/70"
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span
                             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
                               checked
-                                ? 'border-indigo-600 bg-indigo-600 text-white'
-                                : 'border-slate-300 bg-white text-transparent'
+                                ? 'border-[#E11D48] bg-[#E11D48] text-white'
+                                : 'border-rose-300 bg-white text-transparent'
                             }`}
                           >
                             <Check className="h-3 w-3 stroke-[3]" />
                           </span>
-                          <span className="truncate font-medium text-slate-800">
+                          <span className="truncate font-medium text-[#2A1822]">
                             {task.title}
                           </span>
                         </div>
-                        <span className="shrink-0 text-[11px] text-slate-400 tabular-nums">
+                        <span className="shrink-0 text-[11px] text-[#9D7688] tabular-nums">
                           {formatDuration(task.durationMinutes)}
                         </span>
                       </button>
@@ -204,12 +204,12 @@ export function TemplatesModal() {
                   })}
                 </div>
 
-                {formError && <p className="text-xs font-medium text-rose-600">{formError}</p>}
+                {formError && <p className="text-xs font-medium text-[#E11D48]">{formError}</p>}
 
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2A1822] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#E11D48]"
                   >
                     <BookmarkPlus className="h-3.5 w-3.5" />
                     <span>Save Routine ({selectedTaskIds.length})</span>
@@ -222,21 +222,21 @@ export function TemplatesModal() {
           {/* Saved Routines List */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
+              <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#2A1822]">
                 Saved Routines
               </h3>
-              <span className="text-xs font-medium text-slate-400 tabular-nums">
+              <span className="text-xs font-medium text-[#9D7688] tabular-nums">
                 {templates.length} saved
               </span>
             </div>
 
             {templates.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-8 text-center">
-                <Sparkles className="mx-auto h-5 w-5 text-slate-300" />
-                <p className="mt-2 text-xs font-medium text-slate-500">
+              <div className="rounded-2xl border border-dashed border-rose-200 px-4 py-8 text-center">
+                <Sparkles className="mx-auto h-5 w-5 text-rose-300" />
+                <p className="mt-2 text-xs font-medium text-[#2A1822]">
                   No routine templates saved yet
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-400">
+                <p className="mt-0.5 text-[11px] text-[#6E5361]">
                   Save any day’s blocks above to reuse your schedule across days in one click.
                 </p>
               </div>
@@ -251,29 +251,29 @@ export function TemplatesModal() {
                   return (
                     <div
                       key={tpl.id}
-                      className="rounded-2xl border border-slate-200/80 bg-white p-4 transition hover:border-slate-300"
+                      className="rounded-2xl border border-rose-900/[0.08] bg-white p-4 transition hover:border-rose-300"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
+                            <h4 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#2A1822]">
                               {tpl.name}
                             </h4>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
-                              <Clock className="h-3 w-3 text-slate-400" />
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF2F6] px-2 py-0.5 text-[11px] font-medium text-[#6E5361] tabular-nums">
+                              <Clock className="h-3 w-3 text-[#9D7688]" />
                               {tpl.tasks.length} block{tpl.tasks.length === 1 ? '' : 's'} ·{' '}
                               {formatDuration(totalMins)}
                             </span>
                           </div>
                           {tpl.description && (
-                            <p className="mt-1 text-xs text-slate-500">{tpl.description}</p>
+                            <p className="mt-1 text-xs text-[#6E5361]">{tpl.description}</p>
                           )}
 
                           <div className="mt-2.5 flex flex-wrap gap-1.5">
                             {tpl.tasks.map((item) => (
                               <span
                                 key={item.templateItemId}
-                                className="rounded-lg border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                className="rounded-lg border border-rose-900/[0.08] bg-[#FFF9FB] px-2 py-0.5 text-[11px] font-medium text-[#2A1822]"
                               >
                                 {item.title} ({formatDuration(item.durationMinutes)})
                               </span>
@@ -285,7 +285,7 @@ export function TemplatesModal() {
                           <button
                             type="button"
                             onClick={() => applyTemplate(tpl.id, selectedDate)}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-600"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2A1822] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#E11D48]"
                           >
                             <CalendarPlus className="h-3.5 w-3.5" />
                             <span>Apply to {heading.relative}</span>
@@ -295,7 +295,7 @@ export function TemplatesModal() {
                             type="button"
                             onClick={() => deleteTemplate(tpl.id)}
                             aria-label={`Delete routine ${tpl.name}`}
-                            className="rounded-xl p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                            className="rounded-xl p-1.5 text-[#9D7688] transition hover:bg-rose-50 hover:text-[#E11D48]"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

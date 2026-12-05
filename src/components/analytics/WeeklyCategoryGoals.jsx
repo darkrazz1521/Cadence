@@ -58,12 +58,12 @@ export function WeeklyCategoryGoals({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Target className="h-4.5 w-4.5 text-indigo-600" />
-            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
+            <Target className="h-4.5 w-4.5 text-[#E11D48]" />
+            <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-[#2A1822]">
               Weekly Category Goals
             </h3>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-xs text-[#6E5361]">
             Live focus hours logged this week{weekStartKey ? ` (since ${weekStartKey})` : ''} against
             your optional weekly targets
           </p>
@@ -73,9 +73,9 @@ export function WeeklyCategoryGoals({
           <button
             type="button"
             onClick={() => setIsEditing(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-900/[0.1] bg-white px-3 py-1.5 text-xs font-semibold text-[#2A1822] transition hover:border-rose-300 hover:text-[#E11D48]"
           >
-            <Edit3 className="h-3.5 w-3.5" />
+            <Edit3 className="h-3.5 w-3.5 text-[#E11D48]" />
             <span>Edit Targets</span>
           </button>
         ) : null}
@@ -89,9 +89,9 @@ export function WeeklyCategoryGoals({
               return (
                 <label
                   key={cat}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/65 px-3 py-2"
                 >
-                  <span className="flex items-center gap-2 text-xs font-semibold text-slate-800">
+                  <span className="flex items-center gap-2 text-xs font-semibold text-[#2A1822]">
                     <span className={`h-2.5 w-2.5 rounded-full ${style.dot}`} />
                     {cat}
                   </span>
@@ -107,9 +107,9 @@ export function WeeklyCategoryGoals({
                       onChange={(e) =>
                         setDraftGoals((prev) => ({ ...prev, [cat]: e.target.value }))
                       }
-                      className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs font-semibold text-slate-900 outline-none focus:border-indigo-400"
+                      className="w-16 rounded-lg border border-rose-900/[0.1] bg-white px-2 py-1 text-right text-xs font-semibold text-[#2A1822] outline-none focus:border-rose-400"
                     />
-                    <span className="text-[11px] text-slate-500">h/wk</span>
+                    <span className="text-[11px] text-[#6E5361]">h/wk</span>
                   </div>
                 </label>
               );
@@ -120,7 +120,7 @@ export function WeeklyCategoryGoals({
             <button
               type="button"
               onClick={() => setIsEditing(false)}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              className="inline-flex items-center gap-1 rounded-xl border border-rose-900/[0.1] bg-white px-3 py-1.5 text-xs font-semibold text-[#6E5361] hover:bg-[#FFF2F6]"
             >
               <X className="h-3.5 w-3.5" />
               <span>Cancel</span>
@@ -128,7 +128,7 @@ export function WeeklyCategoryGoals({
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2A1822] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#E11D48] disabled:opacity-60"
             >
               <Check className="h-3.5 w-3.5" />
               <span>{isSaving ? 'Saving...' : 'Save Targets'}</span>
@@ -150,37 +150,37 @@ export function WeeklyCategoryGoals({
             return (
               <div
                 key={cat}
-                className="rounded-xl border border-slate-200/65 bg-slate-50/55 px-3.5 py-3 transition-all duration-150 hover:bg-white hover:shadow-xs"
+                className="rounded-xl border border-rose-900/[0.07] bg-[#FFF2F6]/50 px-3.5 py-3 transition-all duration-150 hover:bg-white hover:shadow-xs"
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="flex items-center gap-2 font-semibold text-slate-800">
+                  <span className="flex items-center gap-2 font-semibold text-[#2A1822]">
                     <span className={`h-2.5 w-2.5 rounded-full ${style.dot}`} />
                     {cat}
                   </span>
 
                   <div className="tabular-nums">
-                    <strong className="font-semibold text-slate-900">
+                    <strong className="font-semibold text-[#2A1822]">
                       {formatHoursLabel(focusedSeconds)}
                     </strong>
                     {hasTarget ? (
-                      <span className="text-slate-500">
+                      <span className="text-[#6E5361]">
                         {' '}
                         / {targetHours}h{' '}
                         <span
                           className={`ml-1 font-semibold ${
-                            met ? 'text-emerald-600' : 'text-indigo-600'
+                            met ? 'text-emerald-600' : 'text-[#E11D48]'
                           }`}
                         >
                           ({rawPercent}%)
                         </span>
                       </span>
                     ) : (
-                      <span className="text-[11px] text-slate-400"> · No target set</span>
+                      <span className="text-[11px] text-[#9D7688]"> · No target set</span>
                     )}
                   </div>
                 </div>
 
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200/80">
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-rose-100/75">
                   {hasTarget ? (
                     <motion.div
                       initial={{ width: 0 }}

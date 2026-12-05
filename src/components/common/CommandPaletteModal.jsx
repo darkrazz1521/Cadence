@@ -314,7 +314,7 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.16 }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/20 px-4 pt-16 backdrop-blur-sm sm:pt-24"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#2A1822]/20 px-4 pt-16 backdrop-blur-sm sm:pt-24"
       onClick={closePalette}
       role="dialog"
       aria-modal="true"
@@ -326,11 +326,11 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
         exit={{ opacity: 0, scale: 0.97, y: -6 }}
         transition={{ type: 'spring', stiffness: 400, damping: 32 }}
         onClick={(e) => e.stopPropagation()}
-        className="cadence-surface-elevated w-full max-w-xl overflow-hidden rounded-2xl bg-white/95 backdrop-blur-xl"
+        className="cadence-surface-elevated w-full max-w-xl overflow-hidden rounded-2xl bg-[#FFF9FB]/95 backdrop-blur-xl"
       >
         {/* Search Header */}
-        <div className="flex items-center gap-3 border-b border-slate-100/80 px-4 py-3.5">
-          <Search className="h-4.5 w-4.5 shrink-0 text-indigo-500" />
+        <div className="flex items-center gap-3 border-b border-rose-100/80 bg-white/75 px-4 py-3.5">
+          <Search className="h-4.5 w-4.5 shrink-0 text-[#E11D48]" />
           <input
             ref={inputRef}
             type="text"
@@ -341,13 +341,13 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
             }}
             onKeyDown={handleKeyDown}
             placeholder="Search tasks, start focus, switch views, or apply a routine..."
-            className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 outline-none"
+            className="w-full bg-transparent text-sm text-[#2A1822] placeholder:text-[#9D7688] outline-none"
           />
           <button
             type="button"
             onClick={closePalette}
             aria-label="Close command palette"
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-lg p-1 text-[#9D7688] transition hover:bg-[#FFF2F6] hover:text-[#2A1822]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -360,9 +360,9 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
         )}
 
         {/* Result List */}
-        <div className="max-h-80 overflow-y-auto p-2">
+        <div className="max-h-80 overflow-y-auto bg-white/60 p-2">
           {filteredItems.length === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-400">
+            <p className="py-10 text-center text-xs text-[#9D7688]">
               No matching tasks, templates, or commands.
             </p>
           ) : (
@@ -379,16 +379,16 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
                       onClick={() => item.run()}
                       className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-all duration-150 ${
                         active
-                          ? 'bg-indigo-50/90 text-indigo-950 ring-1 ring-indigo-500/20 shadow-2xs'
-                          : 'text-slate-700 hover:bg-slate-50/90'
+                          ? 'bg-[#FFF2F6] text-[#2A1822] ring-1 ring-rose-400/35 shadow-2xs'
+                          : 'text-[#6E5361] hover:bg-white/80 hover:text-[#2A1822]'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <div
                           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
                             active
-                              ? 'bg-indigo-600 text-white shadow-2xs'
-                              : 'bg-slate-100 text-slate-500'
+                              ? 'bg-[#E11D48] text-white shadow-2xs'
+                              : 'bg-[#FFF2F6] text-[#9D7688]'
                           }`}
                         >
                           <Icon className="h-3.5 w-3.5" />
@@ -398,22 +398,22 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
                             {item.dotClass && (
                               <span className={`h-2 w-2 shrink-0 rounded-full ${item.dotClass}`} />
                             )}
-                            <span className="truncate text-xs font-semibold sm:text-[13px]">
+                            <span className="truncate text-xs font-semibold text-[#2A1822] sm:text-[13px]">
                               {item.title}
                             </span>
                           </div>
-                          <p className="truncate text-[11px] text-slate-500">
+                          <p className="truncate text-[11px] text-[#6E5361]">
                             {item.group} · {item.subtitle}
                           </p>
                         </div>
                       </div>
 
                       {item.shortcut ? (
-                        <kbd className="cadence-keycap shrink-0 text-[10px]">
+                        <kbd className="cadence-keycap shrink-0 text-[10px] text-[#2A1822]">
                           {item.shortcut}
                         </kbd>
                       ) : active ? (
-                        <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                        <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-[#E11D48]" />
                       ) : null}
                     </button>
                   </li>
@@ -424,7 +424,7 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
         </div>
 
         {/* Footer Hints */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100/90 bg-slate-50/80 px-4 py-2 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rose-100/80 bg-[#FFF2F6]/70 px-4 py-2 text-[11px] text-[#6E5361]">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1">
               <kbd className="cadence-keycap text-[10px]">↑</kbd>

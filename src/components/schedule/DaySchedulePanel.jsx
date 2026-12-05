@@ -82,8 +82,8 @@ export function DaySchedulePanel({ onEditTask }) {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <CalendarClock className="h-4.5 w-4.5 text-indigo-600" />
-          <h2 className="font-[family-name:var(--font-display)] text-sm font-bold tracking-tight text-slate-900">
+          <CalendarClock className="h-4.5 w-4.5 text-[#E11D48]" />
+          <h2 className="font-[family-name:var(--font-display)] text-sm font-bold tracking-tight text-[#2A1822]">
             Day Time-Blocks
           </h2>
         </div>
@@ -91,12 +91,12 @@ export function DaySchedulePanel({ onEditTask }) {
           <button
             type="button"
             onClick={() => setAutoPlanOpen(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-[#FFF2F6] px-2.5 py-0.5 text-[11px] font-semibold text-[#BE185D] transition hover:bg-rose-100"
           >
-            <Wand2 className="h-3 w-3" />
+            <Wand2 className="h-3 w-3 text-[#E11D48]" />
             <span>Auto-Plan</span>
           </button>
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 tabular-nums">
+          <span className="rounded-full bg-[#FFF2F6] px-2.5 py-0.5 text-[11px] font-semibold text-[#6E5361] tabular-nums">
             {formatDuration(totalScheduledMins)} booked
           </span>
         </div>
@@ -104,30 +104,30 @@ export function DaySchedulePanel({ onEditTask }) {
 
       {/* Scheduled Chronological Stream */}
       {scheduleStream.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-5 text-center">
-          <Clock className="mx-auto h-5 w-5 text-slate-400" />
-          <p className="mt-2 text-xs font-medium text-slate-600">
+        <div className="rounded-2xl border border-dashed border-rose-200/80 bg-white/70 p-5 text-center">
+          <Clock className="mx-auto h-5 w-5 text-rose-300" />
+          <p className="mt-2 text-xs font-medium text-[#2A1822]">
             No clock-pinned blocks yet
           </p>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="mt-0.5 text-[11px] text-[#6E5361]">
             Assign Start & End times when creating a task to see booked slots and free gaps.
           </p>
         </div>
       ) : (
-        <div className="relative space-y-2.5 pl-3 before:absolute before:bottom-3 before:left-[5px] before:top-3 before:w-px before:bg-slate-200">
+        <div className="relative space-y-2.5 pl-3 before:absolute before:bottom-3 before:left-[5px] before:top-3 before:w-px before:bg-rose-200/80">
           {scheduleStream.map((entry) => {
             if (entry.type === 'gap') {
               return (
                 <div
                   key={entry.id}
-                  className="relative flex items-center justify-between rounded-xl border border-dashed border-slate-200/90 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-500"
+                  className="relative flex items-center justify-between rounded-xl border border-dashed border-rose-200/80 bg-[#FFF2F6]/65 px-3 py-2 text-[11px] text-[#6E5361]"
                 >
-                  <span className="absolute -left-[13px] h-2 w-2 rounded-full border border-slate-300 bg-white" />
+                  <span className="absolute -left-[13px] h-2 w-2 rounded-full border border-rose-300 bg-white" />
                   <span className="flex items-center gap-1.5">
-                    <Sparkles className="h-3 w-3 text-slate-400" />
+                    <Sparkles className="h-3 w-3 text-rose-400" />
                     <span>Open slot</span>
                   </span>
-                  <span className="font-medium tabular-nums text-slate-600">
+                  <span className="font-medium tabular-nums text-[#2A1822]">
                     {formatDuration(entry.gapMinutes)} free ({formatTimeDisplay(entry.startIso, use12Hour)})
                   </span>
                 </div>
@@ -147,19 +147,19 @@ export function DaySchedulePanel({ onEditTask }) {
                 layout="position"
                 className={`group relative rounded-xl border p-3 transition ${
                   isActive
-                    ? 'border-indigo-300 bg-indigo-50/60 shadow-xs'
+                    ? 'border-rose-300 bg-[#FFF2F6]/90 shadow-xs'
                     : overlaps.length > 0
                     ? 'border-amber-300/90 bg-amber-50/40'
                     : isCompleted
-                    ? 'border-slate-200/70 bg-white/70 opacity-75'
-                    : 'border-slate-200/80 bg-white hover:border-slate-300'
+                    ? 'border-rose-900/[0.06] bg-white/75 opacity-75'
+                    : 'cadence-surface hover:border-rose-300/70'
                 }`}
               >
                 {/* Timeline Dot */}
                 <span
-                  className={`absolute -left-[14px] top-4 h-2.5 w-2.5 rounded-full ring-2 ring-[#F9FAFB] ${
+                  className={`absolute -left-[14px] top-4 h-2.5 w-2.5 rounded-full ring-2 ring-[#FFF9FB] ${
                     isActive
-                      ? 'bg-indigo-600'
+                      ? 'bg-[#E11D48]'
                       : isCompleted
                       ? 'bg-emerald-500'
                       : overlaps.length > 0
@@ -174,15 +174,15 @@ export function DaySchedulePanel({ onEditTask }) {
                     onClick={() => onEditTask(task)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 tabular-nums">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6E5361] tabular-nums">
                       <span>{formatTimeRange(task.scheduledStart, task.scheduledEnd, use12Hour)}</span>
-                      <span className="text-slate-300">·</span>
-                      <span className="text-indigo-600">{formatDuration(task.durationMinutes)}</span>
+                      <span className="text-rose-300">·</span>
+                      <span className="text-[#E11D48]">{formatDuration(task.durationMinutes)}</span>
                     </div>
 
                     <p
                       className={`mt-1 truncate text-xs font-semibold sm:text-[13px] ${
-                        isCompleted ? 'text-slate-400 line-through' : 'text-slate-900'
+                        isCompleted ? 'text-[#9D7688] line-through' : 'text-[#2A1822]'
                       }`}
                     >
                       {task.title}
@@ -196,7 +196,7 @@ export function DaySchedulePanel({ onEditTask }) {
                       type="button"
                       onClick={() => startFocus(task.id)}
                       aria-label={`Start focus for ${task.title}`}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 transition hover:bg-indigo-600 hover:text-white"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF2F6] text-[#2A1822] transition hover:bg-[#E11D48] hover:text-white"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                     </button>
@@ -233,12 +233,12 @@ export function DaySchedulePanel({ onEditTask }) {
 
       {/* Unscheduled Flexible Duration Blocks */}
       {flexibleBlocks.length > 0 && (
-        <div className="space-y-2 border-t border-slate-200/70 pt-4">
+        <div className="space-y-2 border-t border-rose-900/[0.07] pt-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9D7688]">
               Flexible Duration Queue
             </h3>
-            <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+            <span className="text-[11px] font-medium text-[#9D7688] tabular-nums">
               {flexibleBlocks.length}
             </span>
           </div>
@@ -246,15 +246,15 @@ export function DaySchedulePanel({ onEditTask }) {
             {flexibleBlocks.map((task) => (
               <div
                 key={task.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-white/80 px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-xl border border-rose-900/[0.07] bg-white/90 px-3 py-2"
               >
                 <button
                   type="button"
                   onClick={() => onEditTask(task)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <p className="truncate text-xs font-medium text-slate-800">{task.title}</p>
-                  <p className="text-[11px] text-slate-400 tabular-nums">
+                  <p className="truncate text-xs font-medium text-[#2A1822]">{task.title}</p>
+                  <p className="text-[11px] text-[#6E5361] tabular-nums">
                     {formatDuration(task.durationMinutes)} · Click to assign clock slot
                   </p>
                 </button>
@@ -262,7 +262,7 @@ export function DaySchedulePanel({ onEditTask }) {
                   type="button"
                   onClick={() => startFocus(task.id)}
                   aria-label={`Start focus for ${task.title}`}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 transition hover:bg-indigo-600 hover:text-white"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF2F6] text-[#2A1822] transition hover:bg-[#E11D48] hover:text-white"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
                 </button>
