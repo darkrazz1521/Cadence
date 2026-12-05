@@ -3,7 +3,12 @@ import { DEFAULT_USER_ID } from '../constants/defaults';
 import { storageService } from '../services/storageService';
 import { unlockAudio } from '../services/audioService';
 import { generateId, sanitizeText } from '../utils/taskUtils';
-import { getLocalDateKey } from '../utils/timeUtils';
+import {
+  combineDateAndTimeToIso,
+  getLocalDateKey,
+  suggestNextTimeSlot,
+} from '../utils/timeUtils';
+import { materializeGuestRecurringTasks } from '../utils/recurrenceUtils';
 import { useAuthStore } from './useAuthStore';
 
 function isCloudMode() {
@@ -14,9 +19,9 @@ function isServerTaskId(id) {
   return typeof id === 'string' && !id.startsWith('temp_') && !id.startsWith('task_');
 }
 
-function saveLocalIfGuest(tasks) {
+function saveLocalAllIfGuest(tasks, inboxTasks) {
   if (!isCloudMode()) {
-    storageService.saveLocalTasks(tasks);
+    storageService.saveLocalTasks([...tasks, ...inboxTasks]);
   }
 }
 
@@ -57,14 +62,26 @@ function commitElapsedOnTasks(tasks, session, now = Date.now()) {
 }
 
 const initialAuth = useAuthStore.getState().isAuthenticated;
-const initialTasks = initialAuth ? [] : storageService.loadLocalTasks();
+const initialAllLocal = initialAuth ? [] : storageService.loadLocalTasks();
+const initialTodayKey = getLocalDateKey(new Date());
+const initialMaterialized = initialAuth
+  ? { nextTasks: [] }
+  : materializeGuestRecurringTasks(initialAllLocal, initialTodayKey);
+
+if (!initialAuth && initialMaterialized.nextTasks !== initialAllLocal) {
+  storageService.saveLocalTasks(initialMaterialized.nextTasks);
+}
+
+const initialDailyTasks = initialMaterialized.nextTasks.filter((t) => !t.isInbox);
+const initialInboxTasks = initialMaterialized.nextTasks.filter((t) => t.isInbox);
+const initialTemplates = initialAuth ? [] : storageService.loadLocalTemplates();
 const initialPrefs = storageService.loadPreferences();
 const initialRawSession = storageService.loadActiveSession();
 
 // Reconcile any elapsed time that passed while the browser was closed/reloading (SRS Sec. 5.3)
-const reconciled = commitElapsedOnTasks(initialTasks, initialRawSession, Date.now());
-if (!initialAuth && reconciled.tasks !== initialTasks) {
-  storageService.saveLocalTasks(reconciled.tasks);
+const reconciled = commitElapsedOnTasks(initialDailyTasks, initialRawSession, Date.now());
+if (!initialAuth && reconciled.tasks !== initialDailyTasks) {
+  storageService.saveLocalTasks([...reconciled.tasks, ...initialInboxTasks]);
 }
 if (reconciled.session !== initialRawSession) {
   storageService.saveActiveSession(reconciled.session);
@@ -72,13 +89,21 @@ if (reconciled.session !== initialRawSession) {
 
 export const useTaskStore = create((set, get) => ({
   tasks: reconciled.tasks,
+  inboxTasks: initialInboxTasks,
+  templates: initialTemplates,
   activeSession: reconciled.session,
-  selectedDate: getLocalDateKey(new Date()),
+  selectedDate: initialTodayKey,
   activeView: 'workspace', // 'workspace' | 'timeline' | 'summary'
   statusFilter: 'all', // 'all' | 'active' | 'completed'
   categoryFilter: 'all',
   searchQuery: '',
   preferences: initialPrefs,
+
+  // Phase 5 Drawer / Modal / Assignment States
+  isInboxOpen: false,
+  isTemplatesOpen: false,
+  pendingInboxAssignId: null,
+  templateNotice: null,
 
   // Cloud Sync UI States
   isLoadingTasks: false,
@@ -87,6 +112,10 @@ export const useTaskStore = create((set, get) => ({
   prefilledSlot: null,
 
   setActiveView: (activeView) => set({ activeView }),
+  setInboxOpen: (isInboxOpen) => set({ isInboxOpen }),
+  setTemplatesOpen: (isTemplatesOpen) => set({ isTemplatesOpen, templateNotice: null }),
+  setPendingInboxAssignId: (pendingInboxAssignId) => set({ pendingInboxAssignId }),
+  clearTemplateNotice: () => set({ templateNotice: null }),
   clearSyncError: () => set({ syncError: null }),
   setPrefilledSlot: (prefilledSlot) => set({ prefilledSlot }),
   clearPrefilledSlot: () => set({ prefilledSlot: null }),
@@ -95,23 +124,35 @@ export const useTaskStore = create((set, get) => ({
     const targetDate = dateKeyParam || get().selectedDate;
 
     if (!isCloudMode()) {
-      const localTasks = storageService.loadLocalTasks();
-      set({ tasks: localTasks, isLoadingTasks: false, syncError: null });
+      const localAll = storageService.loadLocalTasks();
+      const materialized = materializeGuestRecurringTasks(localAll, targetDate);
+      if (materialized.nextTasks !== localAll) {
+        storageService.saveLocalTasks(materialized.nextTasks);
+      }
+      set({
+        tasks: materialized.nextTasks.filter((t) => !t.isInbox),
+        inboxTasks: materialized.nextTasks.filter((t) => t.isInbox),
+        templates: storageService.loadLocalTemplates(),
+        isLoadingTasks: false,
+        syncError: null,
+      });
       return;
     }
 
     set({ isLoadingTasks: true, syncError: null });
     try {
-      const cloudTasks = await storageService.fetchCloudTasks(targetDate);
-      const { activeSession, tasks: prevTasks } = get();
+      const [cloudTasks, cloudInbox, cloudTemplates] = await Promise.all([
+        storageService.fetchCloudTasks(targetDate),
+        storageService.fetchCloudInbox(),
+        storageService.fetchCloudTemplates(),
+      ]);
 
-      // Keep activeSession's task available if user navigates to another day mid-focus
+      const { activeSession, tasks: prevTasks } = get();
       const activeFromOtherDay =
         activeSession && !cloudTasks.some((t) => t.id === activeSession.taskId)
           ? prevTasks.find((t) => t.id === activeSession.taskId)
           : null;
 
-      // Reconcile any offline session elapsed time onto newly loaded active task
       let merged = activeFromOtherDay ? [...cloudTasks, activeFromOtherDay] : cloudTasks;
       const postLoadReconciled = commitElapsedOnTasks(merged, get().activeSession, Date.now());
       merged = postLoadReconciled.tasks;
@@ -121,6 +162,8 @@ export const useTaskStore = create((set, get) => ({
 
       set({
         tasks: merged,
+        inboxTasks: cloudInbox,
+        templates: cloudTemplates,
         activeSession: postLoadReconciled.session,
         isLoadingTasks: false,
       });
@@ -141,21 +184,26 @@ export const useTaskStore = create((set, get) => ({
   },
 
   resetToGuestTasks: () => {
-    const localTasks = storageService.loadLocalTasks();
+    const localAll = storageService.loadLocalTasks();
+    const materialized = materializeGuestRecurringTasks(localAll, get().selectedDate);
+    if (materialized.nextTasks !== localAll) {
+      storageService.saveLocalTasks(materialized.nextTasks);
+    }
     set({
-      tasks: localTasks,
+      tasks: materialized.nextTasks.filter((t) => !t.isInbox),
+      inboxTasks: materialized.nextTasks.filter((t) => t.isInbox),
+      templates: storageService.loadLocalTemplates(),
       isLoadingTasks: false,
       isSyncing: false,
       syncError: null,
+      pendingInboxAssignId: null,
     });
   },
 
   // Filters & Navigation
   setSelectedDate: (dateKey) => {
     set({ selectedDate: dateKey });
-    if (isCloudMode()) {
-      get().loadTasksForDate(dateKey);
-    }
+    get().loadTasksForDate(dateKey);
   },
   setStatusFilter: (statusFilter) => set({ statusFilter }),
   setCategoryFilter: (categoryFilter) => set({ categoryFilter }),
@@ -180,7 +228,7 @@ export const useTaskStore = create((set, get) => ({
     set({ preferences: nextPrefs });
   },
 
-  // Internal helper for Cloud PATCH sync with optimistic state & safe error reporting
+  // Internal helper for Cloud PATCH sync
   _syncPatch: async (taskId, patchPayload, previousTasks, { silent = false } = {}) => {
     if (!isCloudMode() || !isServerTaskId(taskId)) return;
     if (!silent) set({ isSyncing: true, syncError: null });
@@ -201,7 +249,360 @@ export const useTaskStore = create((set, get) => ({
     }
   },
 
-  // Task CRUD (FR-01, FR-05, FR-06, FR-07, FR-09)
+  // --- Brain Dump Inbox Actions (Phase 5) ---
+  addInboxItem: ({
+    title,
+    category = 'Deep Work',
+    durationMinutes = 30,
+    description = '',
+  }) => {
+    const cleanTitle = sanitizeText(title, 140);
+    if (!cleanTitle) return null;
+
+    const cloud = isCloudMode();
+    const tempId = cloud ? generateId('temp') : generateId('task');
+    const authUser = useAuthStore.getState().user;
+
+    const newItem = {
+      id: tempId,
+      userId: cloud ? authUser?.id || 'cloud_user' : DEFAULT_USER_ID,
+      title: cleanTitle,
+      description: sanitizeText(description, 400),
+      category: sanitizeText(category, 40) || 'Deep Work',
+      status: 'pending',
+      scheduledStart: null,
+      scheduledEnd: null,
+      durationMinutes: Math.max(1, Math.round(Number(durationMinutes) || 30)),
+      actualTimeSpentSeconds: 0,
+      isInbox: true,
+      dateKey: null,
+      recurrence: 'none',
+      recurrenceSourceId: null,
+      templateId: null,
+      templateItemId: null,
+      subtasks: [],
+    };
+
+    const prevInbox = get().inboxTasks;
+    const nextInbox = [newItem, ...prevInbox];
+    saveLocalAllIfGuest(get().tasks, nextInbox);
+    set({ inboxTasks: nextInbox, syncError: null });
+
+    if (cloud) {
+      set({ isSyncing: true });
+      storageService
+        .createCloudTask({
+          title: newItem.title,
+          description: newItem.description,
+          category: newItem.category,
+          durationMinutes: newItem.durationMinutes,
+          isInbox: true,
+        })
+        .then((savedItem) => {
+          set((state) => ({
+            inboxTasks: state.inboxTasks.map((t) => (t.id === tempId ? savedItem : t)),
+            isSyncing: false,
+          }));
+        })
+        .catch((err) => {
+          set({
+            inboxTasks: prevInbox,
+            isSyncing: false,
+            syncError: err.message || 'Failed to save inbox item to cloud.',
+          });
+        });
+    }
+
+    return newItem;
+  },
+
+  deleteInboxItem: (taskId) => {
+    const prevInbox = get().inboxTasks;
+    const nextInbox = prevInbox.filter((t) => t.id !== taskId);
+    saveLocalAllIfGuest(get().tasks, nextInbox);
+    set((state) => ({
+      inboxTasks: nextInbox,
+      pendingInboxAssignId:
+        state.pendingInboxAssignId === taskId ? null : state.pendingInboxAssignId,
+    }));
+
+    if (isCloudMode() && isServerTaskId(taskId)) {
+      set({ isSyncing: true, syncError: null });
+      storageService
+        .deleteCloudTask(taskId)
+        .then(() => set({ isSyncing: false }))
+        .catch((err) => {
+          set({
+            inboxTasks: prevInbox,
+            isSyncing: false,
+            syncError: err.message || 'Failed to delete inbox item.',
+          });
+        });
+    }
+  },
+
+  scheduleInboxItem: (
+    taskId,
+    { dateKey, startHHMM = null, endHHMM = null, durationMinutes, autoFit = false } = {}
+  ) => {
+    const { inboxTasks: prevInbox, tasks: prevTasks, selectedDate } = get();
+    const targetItem = prevInbox.find((t) => t.id === taskId);
+    if (!targetItem) return;
+
+    const targetDate = dateKey || selectedDate;
+    const resolvedDuration = Math.max(
+      1,
+      Math.round(Number(durationMinutes || targetItem.durationMinutes) || 30)
+    );
+
+    let scheduledStart = null;
+    let scheduledEnd = null;
+
+    if (startHHMM && endHHMM) {
+      scheduledStart = combineDateAndTimeToIso(targetDate, startHHMM);
+      scheduledEnd = combineDateAndTimeToIso(targetDate, endHHMM);
+    } else if (autoFit) {
+      const slot = suggestNextTimeSlot(targetDate, resolvedDuration, prevTasks);
+      scheduledStart = combineDateAndTimeToIso(targetDate, slot.startHHMM);
+      scheduledEnd = combineDateAndTimeToIso(targetDate, slot.endHHMM);
+    }
+
+    const scheduledTask = {
+      ...targetItem,
+      isInbox: false,
+      dateKey: targetDate,
+      durationMinutes: resolvedDuration,
+      scheduledStart,
+      scheduledEnd,
+    };
+
+    const nextInbox = prevInbox.filter((t) => t.id !== taskId);
+    const nextTasks = [scheduledTask, ...prevTasks];
+    saveLocalAllIfGuest(nextTasks, nextInbox);
+
+    set({
+      inboxTasks: nextInbox,
+      tasks: nextTasks,
+      pendingInboxAssignId: null,
+      syncError: null,
+    });
+
+    if (isCloudMode() && isServerTaskId(taskId)) {
+      set({ isSyncing: true });
+      storageService
+        .updateCloudTask(taskId, {
+          isInbox: false,
+          dateKey: targetDate,
+          durationMinutes: resolvedDuration,
+          scheduledStart,
+          scheduledEnd,
+        })
+        .then((savedTask) => {
+          set((state) => ({
+            tasks: state.tasks.map((t) => (t.id === taskId ? savedTask : t)),
+            isSyncing: false,
+          }));
+        })
+        .catch((err) => {
+          set({
+            inboxTasks: prevInbox,
+            tasks: prevTasks,
+            isSyncing: false,
+            syncError: err.message || 'Could not schedule inbox item.',
+          });
+        });
+    }
+  },
+
+  // --- Routine Templates Actions (Phase 5) ---
+  createTemplate: async ({ name, description = '', items }) => {
+    const cleanName = sanitizeText(name, 80);
+    if (!cleanName || !Array.isArray(items) || items.length === 0) {
+      return { ok: false, error: 'Routine name and at least one task are required.' };
+    }
+
+    const preparedItems = items.map((item) => ({
+      templateItemId: item.templateItemId || generateId('tpl_item'),
+      title: sanitizeText(item.title, 140),
+      description: sanitizeText(item.description || '', 400),
+      category: sanitizeText(item.category || 'Deep Work', 40) || 'Deep Work',
+      durationMinutes: Math.max(1, Math.round(Number(item.durationMinutes) || 30)),
+      startHHMM: item.startHHMM || null,
+      endHHMM: item.endHHMM || null,
+      subtasks: (item.subtasks || [])
+        .map((s) => ({ title: sanitizeText(typeof s === 'string' ? s : s.title, 160) }))
+        .filter((s) => Boolean(s.title)),
+    }));
+
+    if (!isCloudMode()) {
+      const newTemplate = {
+        id: generateId('tpl'),
+        userId: DEFAULT_USER_ID,
+        name: cleanName,
+        description: sanitizeText(description, 240),
+        tasks: preparedItems,
+      };
+      const nextTemplates = [newTemplate, ...get().templates];
+      storageService.saveLocalTemplates(nextTemplates);
+      set({
+        templates: nextTemplates,
+        templateNotice: `Saved routine "${cleanName}" (${preparedItems.length} task${
+          preparedItems.length === 1 ? '' : 's'
+        }).`,
+      });
+      return { ok: true, template: newTemplate };
+    }
+
+    set({ isSyncing: true, syncError: null });
+    try {
+      const saved = await storageService.createCloudTemplate({
+        name: cleanName,
+        description: sanitizeText(description, 240),
+        tasks: preparedItems,
+      });
+      set((state) => ({
+        templates: [saved, ...state.templates],
+        isSyncing: false,
+        templateNotice: `Saved routine "${saved.name}".`,
+      }));
+      return { ok: true, template: saved };
+    } catch (err) {
+      set({
+        isSyncing: false,
+        syncError: err.message || 'Could not save routine template.',
+      });
+      return { ok: false, error: err.message };
+    }
+  },
+
+  deleteTemplate: async (templateId) => {
+    const prevTemplates = get().templates;
+    const nextTemplates = prevTemplates.filter((t) => t.id !== templateId);
+    set({ templates: nextTemplates });
+
+    if (!isCloudMode()) {
+      storageService.saveLocalTemplates(nextTemplates);
+      return;
+    }
+
+    set({ isSyncing: true, syncError: null });
+    try {
+      await storageService.deleteCloudTemplate(templateId);
+      set({ isSyncing: false });
+    } catch (err) {
+      set({
+        templates: prevTemplates,
+        isSyncing: false,
+        syncError: err.message || 'Could not delete routine template.',
+      });
+    }
+  },
+
+  applyTemplate: async (templateId, targetDateKey) => {
+    const targetDate = targetDateKey || get().selectedDate;
+    const template = get().templates.find((t) => t.id === templateId);
+    if (!template) return;
+
+    if (!isCloudMode()) {
+      const { tasks, inboxTasks } = get();
+      const existingItemIds = new Set(
+        tasks
+          .filter((t) => t.dateKey === targetDate && t.templateId === templateId)
+          .map((t) => t.templateItemId)
+          .filter(Boolean)
+      );
+
+      const newTasks = [];
+      let skippedCount = 0;
+
+      for (const item of template.tasks) {
+        if (existingItemIds.has(item.templateItemId)) {
+          skippedCount += 1;
+          continue;
+        }
+
+        const scheduledStart =
+          item.startHHMM && item.endHHMM
+            ? combineDateAndTimeToIso(targetDate, item.startHHMM)
+            : null;
+        const scheduledEnd =
+          item.startHHMM && item.endHHMM
+            ? combineDateAndTimeToIso(targetDate, item.endHHMM)
+            : null;
+
+        newTasks.push({
+          id: generateId('task'),
+          userId: DEFAULT_USER_ID,
+          title: item.title,
+          description: item.description || '',
+          category: item.category || 'Deep Work',
+          status: 'pending',
+          scheduledStart,
+          scheduledEnd,
+          durationMinutes: item.durationMinutes || 30,
+          actualTimeSpentSeconds: 0,
+          isInbox: false,
+          dateKey: targetDate,
+          recurrence: 'none',
+          recurrenceSourceId: null,
+          templateId,
+          templateItemId: item.templateItemId,
+          subtasks: (item.subtasks || []).map((s) => ({
+            id: generateId('sub'),
+            title: s.title,
+            isCompleted: false,
+          })),
+        });
+        existingItemIds.add(item.templateItemId);
+      }
+
+      const nextTasks = [...newTasks, ...tasks];
+      saveLocalAllIfGuest(nextTasks, inboxTasks);
+
+      const notice =
+        newTasks.length > 0
+          ? `Applied "${template.name}": added ${newTasks.length} block${
+              newTasks.length === 1 ? '' : 's'
+            }${skippedCount > 0 ? ` (${skippedCount} already present skipped)` : ''}.`
+          : `All ${skippedCount} block${
+              skippedCount === 1 ? '' : 's'
+            } from "${template.name}" are already on ${targetDate}.`;
+
+      set({ tasks: nextTasks, templateNotice: notice });
+      return;
+    }
+
+    set({ isSyncing: true, syncError: null });
+    try {
+      const res = await storageService.applyCloudTemplate(
+        templateId,
+        targetDate,
+        new Date().getTimezoneOffset()
+      );
+      set((state) => ({
+        tasks:
+          targetDate === state.selectedDate
+            ? [...res.appliedTasks, ...state.tasks]
+            : state.tasks,
+        isSyncing: false,
+        templateNotice:
+          res.appliedTasks.length > 0
+            ? `Applied "${template.name}": added ${res.appliedTasks.length} block${
+                res.appliedTasks.length === 1 ? '' : 's'
+              }${res.skippedCount > 0 ? ` (${res.skippedCount} already present skipped)` : ''}.`
+            : `All ${res.skippedCount} block${
+                res.skippedCount === 1 ? '' : 's'
+              } from "${template.name}" are already on ${targetDate}.`,
+      }));
+    } catch (err) {
+      set({
+        isSyncing: false,
+        syncError: err.message || 'Could not apply routine template.',
+      });
+    }
+  },
+
+  // --- Daily Task CRUD (FR-01 – FR-09 + Recurrence) ---
   addTask: ({
     title,
     description = '',
@@ -210,6 +611,7 @@ export const useTaskStore = create((set, get) => ({
     scheduledEnd = null,
     durationMinutes = 30,
     dateKey,
+    recurrence = 'none',
     subtasks = [],
   }) => {
     const cleanTitle = sanitizeText(title, 140);
@@ -242,13 +644,18 @@ export const useTaskStore = create((set, get) => ({
       scheduledEnd: scheduledEnd || null,
       durationMinutes: Math.max(1, Math.round(Number(durationMinutes) || 30)),
       actualTimeSpentSeconds: 0,
+      isInbox: false,
       dateKey: resolvedDateKey,
+      recurrence: recurrence || 'none',
+      recurrenceSourceId: null,
+      templateId: null,
+      templateItemId: null,
       subtasks: normalizedSubtasks,
     };
 
     const previousTasks = get().tasks;
     const nextTasks = [newTask, ...previousTasks];
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks, syncError: null });
 
     if (cloud) {
@@ -263,7 +670,9 @@ export const useTaskStore = create((set, get) => ({
           scheduledEnd: newTask.scheduledEnd,
           durationMinutes: newTask.durationMinutes,
           actualTimeSpentSeconds: 0,
+          isInbox: false,
           dateKey: newTask.dateKey,
+          recurrence: newTask.recurrence,
           subtasks: newTask.subtasks,
         })
         .then((savedTask) => {
@@ -341,8 +750,19 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    saveLocalIfGuest(nextTasks);
-    set({ tasks: nextTasks });
+    // In Guest mode, turning off recurrence on a generated occurrence stops master too
+    let finalTasks = nextTasks;
+    if (!isCloudMode() && updates.recurrence === 'none') {
+      const editedTask = nextTasks.find((t) => t.id === taskId);
+      if (editedTask?.recurrenceSourceId) {
+        finalTasks = nextTasks.map((t) =>
+          t.id === editedTask.recurrenceSourceId ? { ...t, recurrence: 'none' } : t
+        );
+      }
+    }
+
+    saveLocalAllIfGuest(finalTasks, get().inboxTasks);
+    set({ tasks: finalTasks });
 
     if (patchedFields) {
       get()._syncPatch(taskId, patchedFields, previousTasks);
@@ -352,7 +772,7 @@ export const useTaskStore = create((set, get) => ({
   deleteTask: (taskId) => {
     const { activeSession, tasks: previousTasks } = get();
     const nextTasks = previousTasks.filter((t) => t.id !== taskId);
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
 
     if (activeSession?.taskId === taskId) {
       storageService.saveActiveSession(null);
@@ -390,7 +810,7 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
     if (nextStatus) {
@@ -423,7 +843,7 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
     if (patch) {
@@ -453,7 +873,7 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
     if (updatedSubtasks) {
@@ -479,7 +899,7 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
     if (updatedSubtasks) {
@@ -507,7 +927,7 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
     if (patch) {
@@ -528,7 +948,7 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
     if (updatedSubtasks) {
@@ -542,7 +962,7 @@ export const useTaskStore = create((set, get) => ({
       task.id === taskId ? { ...task, subtasks: orderedSubtasks } : task
     );
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
     get()._syncPatch(taskId, { subtasks: orderedSubtasks }, previousTasks);
   },
@@ -568,7 +988,7 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
     if (updatedSubtasks) {
@@ -595,7 +1015,7 @@ export const useTaskStore = create((set, get) => ({
     const nextTasks = committed.tasks.map((t) =>
       t.id === taskId ? { ...t, status: 'in_progress' } : t
     );
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
 
     const durationMs = Math.max(1, Number(targetTask.durationMinutes) || 30) * 60 * 1000;
     const newSession = {
@@ -637,7 +1057,7 @@ export const useTaskStore = create((set, get) => ({
       remainingMsWhenPaused: remainingMs,
     };
 
-    saveLocalIfGuest(committed.tasks);
+    saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
     storageService.saveActiveSession(nextSession);
     set({ tasks: committed.tasks, activeSession: nextSession });
 
@@ -728,7 +1148,7 @@ export const useTaskStore = create((set, get) => ({
       };
     }
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     storageService.saveActiveSession(nextSession);
     set({ tasks: nextTasks, activeSession: nextSession });
 
@@ -754,7 +1174,7 @@ export const useTaskStore = create((set, get) => ({
       isOverlayOpen: true,
     };
 
-    saveLocalIfGuest(committed.tasks);
+    saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
     storageService.saveActiveSession(nextSession);
     set({ tasks: committed.tasks, activeSession: nextSession });
 
@@ -787,7 +1207,7 @@ export const useTaskStore = create((set, get) => ({
       return { ...t, ...completedTaskPatch };
     });
 
-    saveLocalIfGuest(nextTasks);
+    saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     storageService.saveActiveSession(null);
     set({ tasks: nextTasks, activeSession: null });
 
@@ -801,7 +1221,7 @@ export const useTaskStore = create((set, get) => ({
     if (!activeSession) return;
 
     const committed = commitElapsedOnTasks(previousTasks, activeSession, Date.now());
-    saveLocalIfGuest(committed.tasks);
+    saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
     storageService.saveActiveSession(null);
     set({ tasks: committed.tasks, activeSession: null });
 
@@ -826,7 +1246,7 @@ export const useTaskStore = create((set, get) => ({
     if (!activeSession || activeSession.status !== 'running') return;
     const committed = commitElapsedOnTasks(previousTasks, activeSession, Date.now());
     if (committed.tasks !== previousTasks) {
-      saveLocalIfGuest(committed.tasks);
+      saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
       storageService.saveActiveSession(committed.session);
       set({ tasks: committed.tasks, activeSession: committed.session });
 

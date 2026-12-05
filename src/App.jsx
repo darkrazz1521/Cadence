@@ -4,12 +4,14 @@ import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import { DayEndSummary } from './components/analytics/DayEndSummary';
 import { AuthModal } from './components/auth/AuthModal';
 import { FocusModeOverlay } from './components/focus/FocusModeOverlay';
+import { BrainDumpPanel } from './components/inbox/BrainDumpPanel';
 import { TopHeader } from './components/layout/TopHeader';
 import { DaySchedulePanel } from './components/schedule/DaySchedulePanel';
 import { HourlyTimelineView } from './components/schedule/HourlyTimelineView';
 import { TaskComposer } from './components/tasks/TaskComposer';
 import { TaskEditModal } from './components/tasks/TaskEditModal';
 import { TaskList } from './components/tasks/TaskList';
+import { TemplatesModal } from './components/templates/TemplatesModal';
 import { useCountdownTimer } from './hooks/useCountdownTimer';
 import { useAuthStore } from './store/useAuthStore';
 import { useTaskStore } from './store/useTaskStore';
@@ -26,6 +28,8 @@ export function App() {
   const clearSyncError = useTaskStore((s) => s.clearSyncError);
   const loadTasksForDate = useTaskStore((s) => s.loadTasksForDate);
   const setPrefilledSlot = useTaskStore((s) => s.setPrefilledSlot);
+  const isInboxOpen = useTaskStore((s) => s.isInboxOpen);
+  const isTemplatesOpen = useTaskStore((s) => s.isTemplatesOpen);
 
   const authModalOpen = useAuthStore((s) => s.authModalOpen);
   const initSession = useAuthStore((s) => s.initSession);
@@ -139,6 +143,14 @@ export function App() {
 
       {/* Auth Modal (Register / Login) */}
       <AnimatePresence>{authModalOpen && <AuthModal />}</AnimatePresence>
+
+      {/* Brain Dump Inbox Slide-Over Drawer */}
+      <AnimatePresence>
+        {isInboxOpen && <BrainDumpPanel variant="drawer" />}
+      </AnimatePresence>
+
+      {/* Daily Routine Templates Modal */}
+      <AnimatePresence>{isTemplatesOpen && <TemplatesModal />}</AnimatePresence>
 
       {/* Distraction-Free Focus Mode Overlay */}
       <AnimatePresence>

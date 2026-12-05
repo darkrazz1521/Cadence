@@ -10,11 +10,13 @@ import {
   Pencil,
   Play,
   Plus,
+  Repeat,
   Timer,
   Trash2,
 } from 'lucide-react';
 import { getCategoryStyle } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
+import { getRecurrenceLabel } from '../../utils/recurrenceUtils';
 import { calculateTaskProgress, getStatusMeta } from '../../utils/taskUtils';
 import {
   formatActualSeconds,
@@ -109,6 +111,13 @@ export function TaskRow({ task, overlaps = [], onEdit }) {
                 />
                 {isRunningHere ? 'Focusing Now' : statusMeta.label}
               </span>
+
+              {task.recurrence && task.recurrence !== 'none' && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200/70 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                  <Repeat className="h-3 w-3" />
+                  {getRecurrenceLabel(task.recurrence)}
+                </span>
+              )}
             </div>
 
             {/* Optional Description */}

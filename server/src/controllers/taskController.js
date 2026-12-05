@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { Task } from '../models/Task.js';
+import { doesRecurrenceMatchDate, shiftDateByKeyDelta } from '../utils/recurrence.js';
 
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const ALLOWED_STATUSES = new Set(['pending', 'in_progress', 'completed']);
+const ALLOWED_RECURRENCES = new Set(['none', 'daily', 'weekdays', 'weekly']);
 
 function getLocalDateKeyFallback(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
@@ -28,7 +30,7 @@ function parseScheduleDates(scheduledStart, scheduledEnd) {
   return { start, end, error: null };
 }
 
-function sanitizeSubtasks(rawSubtasks) {
+function sanitizeSubtasks(rawSubtasks, resetCompletion = false) {
   if (!Array.isArray(rawSubtasks)) return [];
   return rawSubtasks
     .map((sub) => {
@@ -36,13 +38,13 @@ function sanitizeSubtasks(rawSubtasks) {
       const title = typeof sub.title === 'string' ? sub.title.trim().slice(0, 160) : '';
       if (!title) return null;
       const id =
-        typeof sub.id === 'string' && sub.id.trim()
+        !resetCompletion && typeof sub.id === 'string' && sub.id.trim()
           ? sub.id.trim().slice(0, 64)
           : `sub_${crypto.randomUUID().slice(0, 12)}`;
       return {
         id,
         title,
-        isCompleted: Boolean(sub.isCompleted),
+        isCompleted: resetCompletion ? false : Boolean(sub.isCompleted),
       };
     })
     .filter(Boolean);
@@ -52,6 +54,40 @@ function buildTaskPayload(body, userId) {
   const title = typeof body.title === 'string' ? body.title.trim().slice(0, 140) : '';
   if (!title) {
     return { error: 'Task title is required.' };
+  }
+
+  const isInbox = Boolean(body.isInbox);
+
+  if (isInbox) {
+    const durationMinutes =
+      body.durationMinutes !== undefined
+        ? Math.max(1, Math.min(1440, Math.round(Number(body.durationMinutes) || 30)))
+        : 30;
+
+    return {
+      data: {
+        userId,
+        title,
+        description:
+          typeof body.description === 'string' ? body.description.trim().slice(0, 400) : '',
+        category:
+          typeof body.category === 'string' && body.category.trim()
+            ? body.category.trim().slice(0, 40)
+            : 'Deep Work',
+        status: 'pending',
+        scheduledStart: null,
+        scheduledEnd: null,
+        durationMinutes,
+        actualTimeSpentSeconds: 0,
+        isInbox: true,
+        dateKey: null,
+        recurrence: 'none',
+        recurrenceSourceId: null,
+        templateId: null,
+        templateItemId: null,
+        subtasks: sanitizeSubtasks(body.subtasks),
+      },
+    };
   }
 
   const { start, end, error } = parseScheduleDates(body.scheduledStart, body.scheduledEnd);
@@ -71,6 +107,7 @@ function buildTaskPayload(body, userId) {
   }
 
   const status = ALLOWED_STATUSES.has(body.status) ? body.status : 'pending';
+  const recurrence = ALLOWED_RECURRENCES.has(body.recurrence) ? body.recurrence : 'none';
   const durationMinutes =
     body.durationMinutes !== undefined
       ? Math.max(1, Math.min(1440, Math.round(Number(body.durationMinutes) || 30)))
@@ -95,21 +132,97 @@ function buildTaskPayload(body, userId) {
       scheduledEnd: end,
       durationMinutes,
       actualTimeSpentSeconds,
+      isInbox: false,
       dateKey,
+      recurrence,
+      recurrenceSourceId:
+        typeof body.recurrenceSourceId === 'string' ? body.recurrenceSourceId : null,
+      templateId: typeof body.templateId === 'string' ? body.templateId : null,
+      templateItemId: typeof body.templateItemId === 'string' ? body.templateItemId : null,
       subtasks: sanitizeSubtasks(body.subtasks),
     },
   };
 }
 
+/**
+ * Idempotently materializes matching recurring master tasks onto targetDateKey.
+ */
+async function materializeRecurringTasksForDate(userId, targetDateKey) {
+  const masterTasks = await Task.find({
+    userId,
+    isInbox: { $ne: true },
+    recurrenceSourceId: null,
+    recurrence: { $in: ['daily', 'weekdays', 'weekly'] },
+    dateKey: { $lt: targetDateKey },
+  });
+
+  if (masterTasks.length === 0) return;
+
+  const existingOnDate = await Task.find({
+    userId,
+    dateKey: targetDateKey,
+    isInbox: { $ne: true },
+  }).select('_id recurrenceSourceId');
+
+  const existingSourceIds = new Set(
+    existingOnDate
+      .map((t) => t.recurrenceSourceId || t._id.toString())
+      .filter(Boolean)
+  );
+
+  const toCreate = [];
+  for (const master of masterTasks) {
+    const masterId = master._id.toString();
+    if (existingSourceIds.has(masterId)) continue;
+    if (!doesRecurrenceMatchDate(master.dateKey, master.recurrence, targetDateKey)) {
+      continue;
+    }
+
+    toCreate.push({
+      userId,
+      title: master.title,
+      description: master.description,
+      category: master.category,
+      status: 'pending',
+      scheduledStart: shiftDateByKeyDelta(master.scheduledStart, master.dateKey, targetDateKey),
+      scheduledEnd: shiftDateByKeyDelta(master.scheduledEnd, master.dateKey, targetDateKey),
+      durationMinutes: master.durationMinutes,
+      actualTimeSpentSeconds: 0,
+      isInbox: false,
+      dateKey: targetDateKey,
+      recurrence: master.recurrence,
+      recurrenceSourceId: masterId,
+      templateId: null,
+      templateItemId: null,
+      subtasks: sanitizeSubtasks(master.subtasks, true),
+    });
+    existingSourceIds.add(masterId);
+  }
+
+  if (toCreate.length > 0) {
+    await Task.insertMany(toCreate);
+  }
+}
+
 export async function getTasks(req, res, next) {
   try {
-    const { date } = req.query;
-    const filter = { userId: req.user._id };
+    const { date, inbox } = req.query;
+
+    if (inbox === 'true') {
+      const inboxTasks = await Task.find({
+        userId: req.user._id,
+        isInbox: true,
+      }).sort({ createdAt: -1 });
+      return res.status(200).json({ tasks: inboxTasks.map((t) => t.toJSON()) });
+    }
+
+    const filter = { userId: req.user._id, isInbox: { $ne: true } };
 
     if (date !== undefined) {
       if (typeof date !== 'string' || !DATE_KEY_REGEX.test(date)) {
         return res.status(400).json({ error: 'Query parameter "date" must be YYYY-MM-DD.' });
       }
+      await materializeRecurringTasksForDate(req.user._id, date);
       filter.dateKey = date;
     }
 
@@ -144,14 +257,28 @@ export async function bulkImportTasks(req, res, next) {
       return res.status(400).json({ error: 'Cannot import more than 100 tasks at once.' });
     }
 
-    const docs = [];
+    const legacyIdMap = new Map();
+    const prepared = [];
+
     for (const item of rawList) {
       const { data, error } = buildTaskPayload(item || {}, req.user._id);
       if (error) {
         return res.status(400).json({ error: `Invalid task in import batch: ${error}` });
       }
-      docs.push(data);
+      const newObjectId = new mongoose.Types.ObjectId();
+      if (typeof item?.id === 'string' && item.id.trim()) {
+        legacyIdMap.set(item.id.trim(), newObjectId.toString());
+      }
+      prepared.push({ ...data, _id: newObjectId });
     }
+
+    const docs = prepared.map((doc) => ({
+      ...doc,
+      recurrenceSourceId:
+        doc.recurrenceSourceId && legacyIdMap.has(doc.recurrenceSourceId)
+          ? legacyIdMap.get(doc.recurrenceSourceId)
+          : doc.recurrenceSourceId,
+    }));
 
     const created = await Task.insertMany(docs);
     return res.status(201).json({ tasks: created.map((t) => t.toJSON()) });
@@ -202,25 +329,60 @@ export async function updateTask(req, res, next) {
       task.status = updates.status;
     }
 
-    const nextScheduledStart =
-      updates.scheduledStart !== undefined ? updates.scheduledStart : task.scheduledStart;
-    const nextScheduledEnd =
-      updates.scheduledEnd !== undefined ? updates.scheduledEnd : task.scheduledEnd;
-
-    const { start, end, error } = parseScheduleDates(nextScheduledStart, nextScheduledEnd);
-    if (error) {
-      return res.status(400).json({ error });
+    if (updates.isInbox !== undefined) {
+      task.isInbox = Boolean(updates.isInbox);
     }
-    task.scheduledStart = start;
-    task.scheduledEnd = end;
 
-    if (updates.dateKey !== undefined) {
-      if (typeof updates.dateKey !== 'string' || !DATE_KEY_REGEX.test(updates.dateKey.trim())) {
-        return res.status(400).json({ error: 'dateKey must use YYYY-MM-DD format.' });
+    if (task.isInbox) {
+      task.dateKey = null;
+      task.scheduledStart = null;
+      task.scheduledEnd = null;
+      task.recurrence = 'none';
+      task.recurrenceSourceId = null;
+    } else {
+      const nextScheduledStart =
+        updates.scheduledStart !== undefined ? updates.scheduledStart : task.scheduledStart;
+      const nextScheduledEnd =
+        updates.scheduledEnd !== undefined ? updates.scheduledEnd : task.scheduledEnd;
+
+      const { start, end, error } = parseScheduleDates(nextScheduledStart, nextScheduledEnd);
+      if (error) {
+        return res.status(400).json({ error });
       }
-      task.dateKey = updates.dateKey.trim();
-    } else if (updates.scheduledStart !== undefined && start) {
-      task.dateKey = getLocalDateKeyFallback(start);
+      task.scheduledStart = start;
+      task.scheduledEnd = end;
+
+      if (updates.dateKey !== undefined) {
+        if (
+          updates.dateKey === null ||
+          typeof updates.dateKey !== 'string' ||
+          !DATE_KEY_REGEX.test(updates.dateKey.trim())
+        ) {
+          return res.status(400).json({ error: 'dateKey must use YYYY-MM-DD format.' });
+        }
+        task.dateKey = updates.dateKey.trim();
+      } else if (updates.scheduledStart !== undefined && start) {
+        task.dateKey = getLocalDateKeyFallback(start);
+      } else if (!task.dateKey) {
+        task.dateKey = getLocalDateKeyFallback(new Date());
+      }
+    }
+
+    if (updates.recurrence !== undefined) {
+      if (!ALLOWED_RECURRENCES.has(updates.recurrence)) {
+        return res.status(400).json({ error: 'Invalid recurrence value.' });
+      }
+      task.recurrence = task.isInbox ? 'none' : updates.recurrence;
+
+      // If turning recurrence off on a materialized occurrence, stop future repeats on master too
+      if (updates.recurrence === 'none' && task.recurrenceSourceId) {
+        if (mongoose.isValidObjectId(task.recurrenceSourceId)) {
+          await Task.updateOne(
+            { _id: task.recurrenceSourceId, userId: req.user._id },
+            { recurrence: 'none' }
+          );
+        }
+      }
     }
 
     if (updates.durationMinutes !== undefined) {

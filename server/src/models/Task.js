@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 
+const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
 const subtaskSchema = new mongoose.Schema(
   {
     id: {
@@ -72,11 +74,40 @@ const taskSchema = new mongoose.Schema(
       min: 0,
       default: 0,
     },
+    isInbox: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     dateKey: {
       type: String,
-      required: true,
-      match: [/^\d{4}-\d{2}-\d{2}$/, 'dateKey must use YYYY-MM-DD format'],
+      default: null,
+      validate: {
+        validator(val) {
+          return val === null || (typeof val === 'string' && DATE_KEY_REGEX.test(val));
+        },
+        message: 'dateKey must use YYYY-MM-DD format or be null for inbox tasks',
+      },
       index: true,
+    },
+    recurrence: {
+      type: String,
+      enum: ['none', 'daily', 'weekdays', 'weekly'],
+      default: 'none',
+    },
+    recurrenceSourceId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    templateId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    templateItemId: {
+      type: String,
+      default: null,
     },
     subtasks: {
       type: [subtaskSchema],
@@ -95,6 +126,11 @@ const taskSchema = new mongoose.Schema(
         ret.scheduledEnd = ret.scheduledEnd
           ? new Date(ret.scheduledEnd).toISOString()
           : null;
+        ret.isInbox = Boolean(ret.isInbox);
+        ret.recurrence = ret.recurrence || 'none';
+        ret.recurrenceSourceId = ret.recurrenceSourceId || null;
+        ret.templateId = ret.templateId || null;
+        ret.templateItemId = ret.templateItemId || null;
         delete ret._id;
         delete ret.__v;
         return ret;
@@ -103,6 +139,9 @@ const taskSchema = new mongoose.Schema(
   }
 );
 
-taskSchema.index({ userId: 1, dateKey: 1 });
+taskSchema.index({ userId: 1, dateKey: 1, isInbox: 1 });
+taskSchema.index({ userId: 1, isInbox: 1 });
+taskSchema.index({ userId: 1, dateKey: 1, recurrenceSourceId: 1 });
+taskSchema.index({ userId: 1, dateKey: 1, templateId: 1, templateItemId: 1 });
 
 export const Task = mongoose.model('Task', taskSchema);

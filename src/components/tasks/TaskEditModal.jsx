@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, Clock, Sparkles, X } from 'lucide-react';
-import { CATEGORY_PRESETS, DURATION_PRESETS } from '../../constants/defaults';
+import { AlertTriangle, Clock, Repeat, Sparkles, X } from 'lucide-react';
+import {
+  CATEGORY_PRESETS,
+  DURATION_PRESETS,
+  RECURRENCE_OPTIONS,
+} from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
 import {
   combineDateAndTimeToIso,
@@ -24,6 +28,7 @@ export function TaskEditModal({ task, onClose }) {
   const [description, setDescription] = useState(task.description || '');
   const [category, setCategory] = useState(task.category || 'Deep Work');
   const [dateKey, setDateKey] = useState(task.dateKey);
+  const [recurrence, setRecurrence] = useState(task.recurrence || 'none');
   const [scheduleMode, setScheduleMode] = useState(
     task.scheduledStart && task.scheduledEnd ? 'window' : 'duration'
   );
@@ -104,6 +109,7 @@ export function TaskEditModal({ task, onClose }) {
       description,
       category,
       dateKey,
+      recurrence,
       scheduledStart: scheduleMode === 'window' ? candidateStartIso : null,
       scheduledEnd: scheduleMode === 'window' ? candidateEndIso : null,
       durationMinutes:
@@ -173,12 +179,12 @@ export function TaskEditModal({ task, onClose }) {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700">Date</label>
               <input
                 type="date"
-                value={dateKey}
+                value={dateKey || ''}
                 onChange={(e) => setDateKey(e.target.value)}
                 className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none"
               />
@@ -194,6 +200,24 @@ export function TaskEditModal({ task, onClose }) {
                 {CATEGORY_PRESETS.map((c) => (
                   <option key={c.id} value={c.label}>
                     {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1 text-xs font-semibold text-slate-700">
+                <Repeat className="h-3 w-3 text-slate-400" />
+                Repeat
+              </label>
+              <select
+                value={recurrence}
+                onChange={(e) => setRecurrence(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none"
+              >
+                {RECURRENCE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>

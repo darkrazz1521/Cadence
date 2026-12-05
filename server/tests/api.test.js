@@ -5,6 +5,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { createApp } from '../src/app.js';
 import { User } from '../src/models/User.js';
 import { Task } from '../src/models/Task.js';
+import { RoutineTemplate } from '../src/models/RoutineTemplate.js';
 import { clearRevokedTokens } from '../src/middleware/authMiddleware.js';
 
 let mongoServer;
@@ -41,6 +42,7 @@ test.after(async () => {
 
 test.beforeEach(async () => {
   clearRevokedTokens();
+  await RoutineTemplate.deleteMany({});
   await Task.deleteMany({});
   await User.deleteMany({});
 });
@@ -228,19 +230,23 @@ test('Tasks CRUD, date filtering, schedule validation, bulk import, and ownershi
   assert.equal(patchRes.data.task.actualTimeSpentSeconds, 2700);
   assert.equal(patchRes.data.task.subtasks[1].isCompleted, true);
 
-  // Bulk import
+  // Bulk import preserves recurring master-child link without double-materialization
   const bulkRes = await api('/api/tasks/bulk', {
     method: 'POST',
     token: tokenA,
     body: {
       tasks: [
-        { title: 'Imported 1', dateKey: '2026-12-06', durationMinutes: 25 },
-        { title: 'Imported 2', dateKey: '2026-12-06', durationMinutes: 45 },
+        { id: 'guest_master', title: 'Imported Daily', dateKey: '2026-12-08', durationMinutes: 25, recurrence: 'daily' },
+        { id: 'guest_child', title: 'Imported Daily', dateKey: '2026-12-09', durationMinutes: 25, recurrence: 'daily', recurrenceSourceId: 'guest_master' },
       ],
     },
   });
   assert.equal(bulkRes.status, 201);
   assert.equal(bulkRes.data.tasks.length, 2);
+
+  const dec9Tasks = await api('/api/tasks?date=2026-12-09', { token: tokenA });
+  assert.equal(dec9Tasks.status, 200);
+  assert.equal(dec9Tasks.data.tasks.length, 1);
 
   // Ownership checks: User B cannot view, update, or delete User A's task
   const listB = await api('/api/tasks?date=2026-12-06', { token: tokenB });
@@ -283,4 +289,227 @@ test('Health check: supports GET and HEAD on /health and /api/health for UptimeR
     assert.equal(getRes.data.status, 'ok');
     assert.equal(typeof getRes.data.uptimeSeconds, 'number');
   }
+});
+
+test('Phase 5: Brain Dump Inbox capture, isolation from daily tasks, and scheduling onto a date', async () => {
+  const userRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Inbox User', email: 'inbox@example.com', password: 'Password123!' },
+  });
+  const token = userRes.data.token;
+
+  // Create unscheduled Inbox item
+  const createInbox = await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Read System Design Chapter 4',
+      category: 'Study',
+      durationMinutes: 45,
+      isInbox: true,
+    },
+  });
+  assert.equal(createInbox.status, 201);
+  assert.equal(createInbox.data.task.isInbox, true);
+  assert.equal(createInbox.data.task.dateKey, null);
+  assert.equal(createInbox.data.task.scheduledStart, null);
+
+  const inboxId = createInbox.data.task.id;
+
+  // Daily query must NOT include Inbox tasks
+  const dailyList = await api('/api/tasks?date=2026-12-06', { token });
+  assert.equal(dailyList.status, 200);
+  assert.equal(dailyList.data.tasks.length, 0);
+
+  // Inbox query returns the Inbox task
+  const inboxList = await api('/api/tasks?inbox=true', { token });
+  assert.equal(inboxList.status, 200);
+  assert.equal(inboxList.data.tasks.length, 1);
+  assert.equal(inboxList.data.tasks[0].id, inboxId);
+
+  // Schedule Inbox task onto 2026-12-06 14:00 - 14:45
+  const scheduledRes = await api(`/api/tasks/${inboxId}`, {
+    method: 'PATCH',
+    token,
+    body: {
+      isInbox: false,
+      dateKey: '2026-12-06',
+      scheduledStart: '2026-12-06T14:00:00.000Z',
+      scheduledEnd: '2026-12-06T14:45:00.000Z',
+      durationMinutes: 45,
+    },
+  });
+  assert.equal(scheduledRes.status, 200);
+  assert.equal(scheduledRes.data.task.isInbox, false);
+  assert.equal(scheduledRes.data.task.dateKey, '2026-12-06');
+
+  const inboxAfter = await api('/api/tasks?inbox=true', { token });
+  assert.equal(inboxAfter.data.tasks.length, 0);
+
+  const dailyAfter = await api('/api/tasks?date=2026-12-06', { token });
+  assert.equal(dailyAfter.data.tasks.length, 1);
+  assert.equal(dailyAfter.data.tasks[0].id, inboxId);
+});
+
+test('Phase 5: Recurring tasks (daily, weekdays, weekly) materialize idempotently without duplicates', async () => {
+  const userRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Recur User', email: 'recur@example.com', password: 'Password123!' },
+  });
+  const token = userRes.data.token;
+
+  // 2026-12-04 is Friday; 2026-12-05 is Saturday; 2026-12-06 is Sunday; 2026-12-07 is Monday; 2026-12-12 is Saturday
+  await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Daily Standup Prep',
+      dateKey: '2026-12-05',
+      scheduledStart: '2026-12-05T09:00:00.000Z',
+      scheduledEnd: '2026-12-05T09:30:00.000Z',
+      durationMinutes: 30,
+      recurrence: 'daily',
+      subtasks: [{ id: 's1', title: 'Check PRs', isCompleted: true }],
+    },
+  });
+
+  await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Weekday LeetCode',
+      dateKey: '2026-12-04',
+      durationMinutes: 45,
+      recurrence: 'weekdays',
+    },
+  });
+
+  await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Weekly Review',
+      dateKey: '2026-12-05',
+      durationMinutes: 60,
+      recurrence: 'weekly',
+    },
+  });
+
+  // Sunday 2026-12-06 -> only Daily matches
+  const sun1 = await api('/api/tasks?date=2026-12-06', { token });
+  assert.equal(sun1.status, 200);
+  assert.equal(sun1.data.tasks.length, 1);
+  assert.equal(sun1.data.tasks[0].title, 'Daily Standup Prep');
+  assert.equal(sun1.data.tasks[0].scheduledStart, '2026-12-06T09:00:00.000Z');
+  assert.equal(sun1.data.tasks[0].subtasks[0].isCompleted, false);
+
+  // Re-fetching Sunday 2026-12-06 must NOT create duplicates
+  const sun2 = await api('/api/tasks?date=2026-12-06', { token });
+  assert.equal(sun2.data.tasks.length, 1);
+
+  // Monday 2026-12-07 -> Daily + Weekdays match
+  const mon = await api('/api/tasks?date=2026-12-07', { token });
+  assert.equal(mon.data.tasks.length, 2);
+  const monTitles = mon.data.tasks.map((t) => t.title).sort();
+  assert.deepEqual(monTitles, ['Daily Standup Prep', 'Weekday LeetCode']);
+
+  // Next Saturday 2026-12-12 -> Daily + Weekly match
+  const nextSat = await api('/api/tasks?date=2026-12-12', { token });
+  assert.equal(nextSat.data.tasks.length, 2);
+  const satTitles = nextSat.data.tasks.map((t) => t.title).sort();
+  assert.deepEqual(satTitles, ['Daily Standup Prep', 'Weekly Review']);
+});
+
+test('Phase 5: Routine Templates CRUD, idempotent apply, and ownership enforcement', async () => {
+  const userARes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Template A', email: 'tpla@example.com', password: 'Password123!' },
+  });
+  const userBRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: { name: 'Template B', email: 'tplb@example.com', password: 'Password123!' },
+  });
+  const tokenA = userARes.data.token;
+  const tokenB = userBRes.data.token;
+
+  const createTpl = await api('/api/templates', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      name: 'Weekday Study Routine',
+      description: 'Focused morning study blocks',
+      tasks: [
+        {
+          templateItemId: 'item_os',
+          title: 'OS Concepts',
+          category: 'Study',
+          durationMinutes: 60,
+          startHHMM: '09:00',
+          endHHMM: '10:00',
+          subtasks: [{ title: 'Process scheduling' }, { title: 'Deadlocks' }],
+        },
+        {
+          templateItemId: 'item_dsa',
+          title: 'DSA Practice',
+          category: 'Engineering',
+          durationMinutes: 45,
+          subtasks: [{ title: 'Solve 2 graph problems' }],
+        },
+      ],
+    },
+  });
+  assert.equal(createTpl.status, 201);
+  const tplId = createTpl.data.template.id;
+  assert.equal(createTpl.data.template.tasks.length, 2);
+
+  // List templates
+  const listTpl = await api('/api/templates', { token: tokenA });
+  assert.equal(listTpl.status, 200);
+  assert.equal(listTpl.data.templates.length, 1);
+
+  // Apply to 2026-12-08 with IST offset (-330 mins -> 09:00 IST = 03:30 UTC)
+  const apply1 = await api(`/api/templates/${tplId}/apply`, {
+    method: 'POST',
+    token: tokenA,
+    body: { dateKey: '2026-12-08', timezoneOffsetMinutes: -330 },
+  });
+  assert.equal(apply1.status, 200);
+  assert.equal(apply1.data.appliedTasks.length, 2);
+  assert.equal(apply1.data.skippedCount, 0);
+  assert.equal(apply1.data.appliedTasks[0].scheduledStart, '2026-12-08T03:30:00.000Z');
+
+  // Re-applying same template to 2026-12-08 skips both items (zero duplicates!)
+  const apply2 = await api(`/api/templates/${tplId}/apply`, {
+    method: 'POST',
+    token: tokenA,
+    body: { dateKey: '2026-12-08', timezoneOffsetMinutes: -330 },
+  });
+  assert.equal(apply2.status, 200);
+  assert.equal(apply2.data.appliedTasks.length, 0);
+  assert.equal(apply2.data.skippedCount, 2);
+
+  // Confirm only 2 tasks exist on 2026-12-08
+  const dayTasks = await api('/api/tasks?date=2026-12-08', { token: tokenA });
+  assert.equal(dayTasks.data.tasks.length, 2);
+
+  // User B ownership checks (403 Forbidden)
+  const applyForbidden = await api(`/api/templates/${tplId}/apply`, {
+    method: 'POST',
+    token: tokenB,
+    body: { dateKey: '2026-12-08' },
+  });
+  assert.equal(applyForbidden.status, 403);
+
+  const deleteForbidden = await api(`/api/templates/${tplId}`, {
+    method: 'DELETE',
+    token: tokenB,
+  });
+  assert.equal(deleteForbidden.status, 403);
+
+  // User A deletes template
+  const deleteOk = await api(`/api/templates/${tplId}`, {
+    method: 'DELETE',
+    token: tokenA,
+  });
+  assert.equal(deleteOk.status, 200);
 });

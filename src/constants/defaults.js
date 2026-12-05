@@ -1,5 +1,6 @@
 export const STORAGE_KEYS = {
   TASKS: 'cadence_tasks_v1',
+  TEMPLATES: 'cadence_templates_v1',
   ACTIVE_SESSION: 'cadence_active_session_v1',
   PREFERENCES: 'cadence_preferences_v1',
   INITIALIZED: 'cadence_initialized_v1',
@@ -8,6 +9,13 @@ export const STORAGE_KEYS = {
 export const DEFAULT_USER_ID = 'guest_local';
 
 export const DURATION_PRESETS = [15, 30, 45, 60, 90];
+
+export const RECURRENCE_OPTIONS = [
+  { value: 'none', label: 'Does not repeat' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekdays', label: 'Weekdays (Mon–Fri)' },
+  { value: 'weekly', label: 'Weekly' },
+];
 
 export const CATEGORY_PRESETS = [
   {
@@ -85,7 +93,6 @@ export function createStarterTasks(now = new Date()) {
   const makeTodayIso = (hour, minute) =>
     new Date(year, month, day, hour, minute, 0, 0).toISOString();
 
-  // Anchor the active/upcoming blocks relative to current hour while staying inside today
   const currentTotalMins = now.getHours() * 60 + now.getMinutes();
   const roundedStartMins = Math.min(
     Math.max(currentTotalMins - (currentTotalMins % 15), 9 * 60),
@@ -105,6 +112,11 @@ export function createStarterTasks(now = new Date()) {
   const block3EndHour = Math.floor(block3EndTotal / 60);
   const block3EndMin = block3EndTotal % 60;
 
+  const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(
+    2,
+    '0'
+  )}`;
+
   return [
     {
       id: 'task_starter_1',
@@ -117,7 +129,12 @@ export function createStarterTasks(now = new Date()) {
       scheduledEnd: makeTodayIso(9, 30),
       durationMinutes: 30,
       actualTimeSpentSeconds: 1680,
-      dateKey: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      isInbox: false,
+      dateKey,
+      recurrence: 'none',
+      recurrenceSourceId: null,
+      templateId: null,
+      templateItemId: null,
       subtasks: [
         { id: 'sub_starter_1a', title: 'Clear inbox & triage urgent messages', isCompleted: true },
         { id: 'sub_starter_1b', title: 'Confirm top 3 deliverables for today', isCompleted: true },
@@ -134,7 +151,12 @@ export function createStarterTasks(now = new Date()) {
       scheduledEnd: makeTodayIso(block2EndHour, block2EndMin),
       durationMinutes: 45,
       actualTimeSpentSeconds: 600,
-      dateKey: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      isInbox: false,
+      dateKey,
+      recurrence: 'none',
+      recurrenceSourceId: null,
+      templateId: null,
+      templateItemId: null,
       subtasks: [
         { id: 'sub_starter_2a', title: 'Outline edge cases and state transitions', isCompleted: true },
         { id: 'sub_starter_2b', title: 'Implement core module & helpers', isCompleted: false },
@@ -152,7 +174,12 @@ export function createStarterTasks(now = new Date()) {
       scheduledEnd: makeTodayIso(block3EndHour, block3EndMin),
       durationMinutes: Math.max(15, block3EndTotal - block3StartTotal),
       actualTimeSpentSeconds: 0,
-      dateKey: `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      isInbox: false,
+      dateKey,
+      recurrence: 'none',
+      recurrenceSourceId: null,
+      templateId: null,
+      templateItemId: null,
       subtasks: [
         { id: 'sub_starter_3a', title: 'Summarize completed milestones', isCompleted: false },
         { id: 'sub_starter_3b', title: 'Queue tomorrow’s top priority task', isCompleted: false },

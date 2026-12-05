@@ -9,7 +9,8 @@ import { connectDB } from './config/db.js';
 async function startMemoryDevServer() {
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'cadence_local_dev_secret_key_change_in_prod';
   process.env.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
-  process.env.CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
+  process.env.CLIENT_URL =
+    process.env.CLIENT_URL || 'http://localhost:5173,http://localhost:4173';
   const port = Number(process.env.PORT) || 5000;
 
   const mongoServer = await MongoMemoryServer.create();

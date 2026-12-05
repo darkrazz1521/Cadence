@@ -3,13 +3,16 @@ import {
   Bell,
   BellOff,
   BellRing,
+  Bookmark,
   Calendar,
   CalendarClock,
   ChevronLeft,
   ChevronRight,
   Clock,
   Cloud,
+  Download,
   HardDrive,
+  Inbox,
   Layers,
   LayoutList,
   Loader2,
@@ -22,6 +25,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { useNotificationStatus } from '../../hooks/useNotificationStatus';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useTaskStore } from '../../store/useTaskStore';
@@ -46,6 +50,9 @@ export function TopHeader({ timerState }) {
   const activeView = useTaskStore((s) => s.activeView);
   const setActiveView = useTaskStore((s) => s.setActiveView);
   const tasks = useTaskStore((s) => s.tasks);
+  const inboxTasks = useTaskStore((s) => s.inboxTasks);
+  const setInboxOpen = useTaskStore((s) => s.setInboxOpen);
+  const setTemplatesOpen = useTaskStore((s) => s.setTemplatesOpen);
   const preferences = useTaskStore((s) => s.preferences);
   const isLoadingTasks = useTaskStore((s) => s.isLoadingTasks);
   const isSyncing = useTaskStore((s) => s.isSyncing);
@@ -63,6 +70,7 @@ export function TopHeader({ timerState }) {
 
   const { permission, requestPermission, isGranted, isDenied, isUnsupported } =
     useNotificationStatus();
+  const { canInstall, promptInstall } = useInstallPrompt();
 
   const dateTasks = tasks.filter((t) => t.dateKey === selectedDate);
   const completedCount = dateTasks.filter((t) => t.status === 'completed').length;
@@ -310,36 +318,72 @@ export function TopHeader({ timerState }) {
 
       {/* Sub-Navigation Bar: View Switcher + Daily Metrics + Sync Mode */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-2 sm:px-6 lg:px-10">
-        {/* Workspace / Hourly Timeline / Day Summary Switcher */}
-        <nav
-          aria-label="Workspace views"
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1"
-        >
-          {VIEW_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeView === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveView(tab.id)}
-                className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  active ? 'text-indigo-700' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="activeViewPill"
-                    transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                    className="absolute inset-0 rounded-lg bg-indigo-50"
-                  />
-                )}
-                <Icon className="relative z-10 h-3.5 w-3.5" />
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+        {/* Workspace / Hourly Timeline / Day Summary Switcher + Inbox & Routines */}
+        <div className="flex flex-wrap items-center gap-2">
+          <nav
+            aria-label="Workspace views"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white p-1"
+          >
+            {VIEW_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeView === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveView(tab.id)}
+                  className={`relative flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    active ? 'text-indigo-700' : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="activeViewPill"
+                      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                      className="absolute inset-0 rounded-lg bg-indigo-50"
+                    />
+                  )}
+                  <Icon className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <button
+            type="button"
+            onClick={() => setInboxOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            <Inbox className="h-3.5 w-3.5 text-indigo-500" />
+            <span>Inbox</span>
+            {inboxTasks.length > 0 && (
+              <span className="rounded-full bg-indigo-50 px-1.5 py-0.2 text-[10px] font-bold text-indigo-700 tabular-nums">
+                {inboxTasks.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTemplatesOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:text-indigo-700"
+          >
+            <Bookmark className="h-3.5 w-3.5 text-indigo-500" />
+            <span>Routines</span>
+          </button>
+
+          {canInstall && (
+            <button
+              type="button"
+              onClick={promptInstall}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Install App</span>
+            </button>
+          )}
+        </div>
 
         {/* Daily Metrics & Persistence Mode Pill */}
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">

@@ -6,11 +6,16 @@ import {
   ChevronDown,
   Clock,
   Plus,
+  Repeat,
   Sparkles,
   Tag,
   X,
 } from 'lucide-react';
-import { CATEGORY_PRESETS, DURATION_PRESETS } from '../../constants/defaults';
+import {
+  CATEGORY_PRESETS,
+  DURATION_PRESETS,
+  RECURRENCE_OPTIONS,
+} from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
 import {
   combineDateAndTimeToIso,
@@ -35,6 +40,7 @@ export function TaskComposer({ inputRef }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Deep Work');
+  const [recurrence, setRecurrence] = useState('none');
   const [scheduleMode, setScheduleMode] = useState('window'); // 'window' | 'duration'
   const [durationMinutes, setDurationMinutes] = useState(
     () => prefilledSlot?.durationMinutes || 45
@@ -164,12 +170,14 @@ export function TaskComposer({ inputRef }) {
         scheduleMode === 'window' && timeValidation.durationMinutes
           ? timeValidation.durationMinutes
           : durationMinutes,
+      recurrence,
       subtasks: finalSubtasks,
     });
 
     // Reset form smoothly for quick sequential entry
     setTitle('');
     setDescription('');
+    setRecurrence('none');
     setDraftSubtasks([]);
     setSubtaskInput('');
     setTimeEditedManually(false);
@@ -430,6 +438,30 @@ export function TaskComposer({ inputRef }) {
                       </button>
                     </div>
                   )}
+
+                  {/* Optional Recurrence Selector */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2.5">
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                      <Repeat className="h-3.5 w-3.5 text-slate-400" />
+                      Repeat:
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1">
+                      {RECURRENCE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setRecurrence(opt.value)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                            recurrence === opt.value
+                              ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                              : 'border-slate-200/80 bg-white text-slate-600 hover:border-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 {/* Inline Sub-task Builder */}

@@ -29,9 +29,11 @@ function safeSetItem(key, value) {
 }
 
 export function normalizeTask(task) {
-  const dateKey =
-    task.dateKey ||
-    (task.scheduledStart ? getLocalDateKey(task.scheduledStart) : getLocalDateKey(new Date()));
+  const isInbox = Boolean(task.isInbox);
+  const dateKey = isInbox
+    ? null
+    : task.dateKey ||
+      (task.scheduledStart ? getLocalDateKey(task.scheduledStart) : getLocalDateKey(new Date()));
 
   return {
     id: task.id,
@@ -40,11 +42,16 @@ export function normalizeTask(task) {
     description: task.description || '',
     category: task.category || 'Deep Work',
     status: task.status || 'pending',
-    scheduledStart: task.scheduledStart || null,
-    scheduledEnd: task.scheduledEnd || null,
+    scheduledStart: isInbox ? null : task.scheduledStart || null,
+    scheduledEnd: isInbox ? null : task.scheduledEnd || null,
     durationMinutes: Number(task.durationMinutes) || 30,
     actualTimeSpentSeconds: Number(task.actualTimeSpentSeconds) || 0,
+    isInbox,
     dateKey,
+    recurrence: isInbox ? 'none' : task.recurrence || 'none',
+    recurrenceSourceId: task.recurrenceSourceId || null,
+    templateId: task.templateId || null,
+    templateItemId: task.templateItemId || null,
     subtasks: Array.isArray(task.subtasks)
       ? task.subtasks.map((sub) => ({
           id: sub.id,
@@ -57,8 +64,8 @@ export function normalizeTask(task) {
 
 /**
  * Hybrid Storage Service:
- * - Guest Mode: persists immediately to browser localStorage.
- * - Cloud Mode (Phase 3): syncs tasks with the Express/MongoDB REST API using Bearer JWT.
+ * - Guest Mode: persists tasks, inbox items, and routine templates to localStorage.
+ * - Cloud Mode (Phase 3–5): syncs tasks, inbox, recurring items, and templates with Express/MongoDB REST API.
  */
 export const storageService = {
   // --- Local Storage (Guest Mode + Session/Prefs Cache) ---
@@ -87,6 +94,16 @@ export const storageService = {
   saveLocalTasks(tasks) {
     safeSetItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
     safeSetItem(STORAGE_KEYS.INITIALIZED, 'true');
+  },
+
+  loadLocalTemplates() {
+    const raw = safeGetItem(STORAGE_KEYS.TEMPLATES);
+    const parsed = safeParse(raw, []);
+    return Array.isArray(parsed) ? parsed : [];
+  },
+
+  saveLocalTemplates(templates) {
+    safeSetItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(templates));
   },
 
   loadTasks() {
@@ -129,10 +146,15 @@ export const storageService = {
     safeSetItem(STORAGE_KEYS.PREFERENCES, JSON.stringify(prefs));
   },
 
-  // --- Cloud REST API Sync (Phase 3) ---
+  // --- Cloud REST API Sync (Tasks & Brain Dump Inbox) ---
   async fetchCloudTasks(dateKey) {
     const query = dateKey ? `?date=${encodeURIComponent(dateKey)}` : '';
     const data = await apiRequest(`/api/tasks${query}`);
+    return (data.tasks || []).map(normalizeTask);
+  },
+
+  async fetchCloudInbox() {
+    const data = await apiRequest('/api/tasks?inbox=true');
     return (data.tasks || []).map(normalizeTask);
   },
 
@@ -165,5 +187,38 @@ export const storageService = {
       method: 'DELETE',
     });
     return taskId;
+  },
+
+  // --- Cloud Routine Templates ---
+  async fetchCloudTemplates() {
+    const data = await apiRequest('/api/templates');
+    return data.templates || [];
+  },
+
+  async createCloudTemplate(payload) {
+    const data = await apiRequest('/api/templates', {
+      method: 'POST',
+      body: payload,
+    });
+    return data.template;
+  },
+
+  async deleteCloudTemplate(templateId) {
+    await apiRequest(`/api/templates/${encodeURIComponent(templateId)}`, {
+      method: 'DELETE',
+    });
+    return templateId;
+  },
+
+  async applyCloudTemplate(templateId, dateKey, timezoneOffsetMinutes) {
+    const data = await apiRequest(`/api/templates/${encodeURIComponent(templateId)}/apply`, {
+      method: 'POST',
+      body: { dateKey, timezoneOffsetMinutes },
+    });
+    return {
+      appliedTasks: (data.appliedTasks || []).map(normalizeTask),
+      skippedCount: data.skippedCount || 0,
+      totalInTemplate: data.totalInTemplate || 0,
+    };
   },
 };

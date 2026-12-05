@@ -9,10 +9,12 @@ import {
   Play,
   Plus,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { getCategoryStyle } from '../../constants/defaults';
 import { useTaskStore } from '../../store/useTaskStore';
 import { calculateTaskProgress } from '../../utils/taskUtils';
+import { BrainDumpPanel } from '../inbox/BrainDumpPanel';
 import {
   findTimelineFreeGaps,
   formatDuration,
@@ -30,12 +32,22 @@ const HOUR_HEIGHT_PX = 68;
 
 export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
   const tasks = useTaskStore((s) => s.tasks);
+  const inboxTasks = useTaskStore((s) => s.inboxTasks);
   const selectedDate = useTaskStore((s) => s.selectedDate);
   const use12Hour = useTaskStore((s) => s.preferences.use12Hour);
   const activeSession = useTaskStore((s) => s.activeSession);
+  const pendingInboxAssignId = useTaskStore((s) => s.pendingInboxAssignId);
+  const setPendingInboxAssignId = useTaskStore((s) => s.setPendingInboxAssignId);
+  const scheduleInboxItem = useTaskStore((s) => s.scheduleInboxItem);
   const startFocus = useTaskStore((s) => s.startFocus);
 
   const [now, setNow] = useState(() => new Date());
+  const [dragOverHour, setDragOverHour] = useState(null);
+
+  const pendingInboxTask = useMemo(
+    () => inboxTasks.find((t) => t.id === pendingInboxAssignId) || null,
+    [inboxTasks, pendingInboxAssignId]
+  );
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(new Date()), 30000);
@@ -101,7 +113,26 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
   );
   const overlapCount = positionedBlocks.filter((b) => b.hasOverlap).length;
 
+  const assignInboxAtHour = (inboxId, hour) => {
+    const item = inboxTasks.find((t) => t.id === inboxId);
+    if (!item) return;
+    const duration = Math.max(15, Number(item.durationMinutes) || 30);
+    const startMins = hour * 60;
+    const endMins = Math.min(23 * 60 + 59, startMins + duration);
+    scheduleInboxItem(inboxId, {
+      dateKey: selectedDate,
+      startHHMM: minutesToHHMM(startMins),
+      endHHMM: minutesToHHMM(endMins),
+      durationMinutes: Math.max(1, endMins - startMins),
+    });
+  };
+
   const handleEmptyHourClick = (hour) => {
+    if (pendingInboxTask) {
+      assignInboxAtHour(pendingInboxTask.id, hour);
+      return;
+    }
+
     const startMins = hour * 60;
     const endMins = Math.min(23 * 60 + 59, startMins + 45);
     onScheduleAtSlot({
@@ -110,6 +141,17 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
       durationMinutes: endMins - startMins,
       nonce: Date.now(),
     });
+  };
+
+  const handleDropOnHour = (e, hour) => {
+    e.preventDefault();
+    setDragOverHour(null);
+    const inboxId =
+      e.dataTransfer.getData('application/x-cadence-inbox') ||
+      e.dataTransfer.getData('text/plain');
+    if (inboxId) {
+      assignInboxAtHour(inboxId, hour);
+    }
   };
 
   return (
@@ -138,9 +180,28 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
         </div>
 
         <p className="text-xs text-slate-500">
-          Click any open hour row to schedule a new time block.
+          Click any open hour row to schedule, or drag an Inbox item onto the timeline.
         </p>
       </div>
+
+      {/* Active Pick-Slot Banner for Inbox Assignment */}
+      {pendingInboxTask && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/90 px-4 py-2.5 text-xs text-indigo-900">
+          <span>
+            Select any hour row below to schedule{' '}
+            <strong>&ldquo;{pendingInboxTask.title}&rdquo;</strong> (
+            {formatDuration(pendingInboxTask.durationMinutes)}).
+          </span>
+          <button
+            type="button"
+            onClick={() => setPendingInboxAssignId(null)}
+            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+          >
+            <X className="h-3 w-3" />
+            Cancel
+          </button>
+        </div>
+      )}
 
       {/* Main Proportional Hourly Grid + Flexible Queue */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -176,22 +237,46 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
             {/* Right Proportional Block Canvas */}
             <div className="relative flex-1 overflow-hidden">
               {/* Interactive Hour Slots & Half-hour Guides */}
-              {hoursList.map((hour) => (
-                <button
-                  key={hour}
-                  type="button"
-                  onClick={() => handleEmptyHourClick(hour)}
-                  title={`Schedule block at ${formatHourLabel(hour, use12Hour)}`}
-                  style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                  className="group relative block w-full border-b border-slate-100 text-left transition hover:bg-indigo-50/35"
-                >
-                  <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-slate-100" />
-                  <span className="pointer-events-none absolute right-3 top-2 hidden items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 shadow-2xs group-hover:inline-flex">
-                    <Plus className="h-3 w-3" />
-                    Schedule {formatHourLabel(hour, use12Hour)}
-                  </span>
-                </button>
-              ))}
+              {hoursList.map((hour) => {
+                const isDragHovered = dragOverHour === hour;
+                return (
+                  <button
+                    key={hour}
+                    type="button"
+                    onClick={() => handleEmptyHourClick(hour)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      if (dragOverHour !== hour) setDragOverHour(hour);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverHour === hour) setDragOverHour(null);
+                    }}
+                    onDrop={(e) => handleDropOnHour(e, hour)}
+                    title={
+                      pendingInboxTask
+                        ? `Place "${pendingInboxTask.title}" at ${formatHourLabel(hour, use12Hour)}`
+                        : `Schedule block at ${formatHourLabel(hour, use12Hour)}`
+                    }
+                    style={{ height: `${HOUR_HEIGHT_PX}px` }}
+                    className={`group relative block w-full border-b border-slate-100 text-left transition ${
+                      isDragHovered
+                        ? 'bg-indigo-100/70 ring-1 ring-inset ring-indigo-300'
+                        : pendingInboxTask
+                        ? 'hover:bg-indigo-100/50'
+                        : 'hover:bg-indigo-50/35'
+                    }`}
+                  >
+                    <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-slate-100" />
+                    <span className="pointer-events-none absolute right-3 top-2 hidden items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 shadow-2xs group-hover:inline-flex">
+                      <Plus className="h-3 w-3" />
+                      {pendingInboxTask
+                        ? `Place at ${formatHourLabel(hour, use12Hour)}`
+                        : `Schedule ${formatHourLabel(hour, use12Hour)}`}
+                    </span>
+                  </button>
+                );
+              })}
 
               {/* Unallocated Open Gap Pills (when >= 45m free and space permits) */}
               {freeGaps
@@ -375,8 +460,10 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
           </div>
         </div>
 
-        {/* Side Flexible Blocks & Legend */}
+        {/* Side Brain Dump Inbox, Unscheduled Queue & Legend */}
         <div className="space-y-4">
+          <BrainDumpPanel variant="inline" />
+
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
             <h3 className="font-[family-name:var(--font-display)] text-sm font-bold text-slate-900">
               Timeline Legend
