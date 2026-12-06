@@ -3,9 +3,15 @@ import mongoose from 'mongoose';
 import { RoutineTemplate } from '../models/RoutineTemplate.js';
 import { Task } from '../models/Task.js';
 import { combineDateKeyAndHHMMToDate } from '../utils/recurrence.js';
+import {
+  isSafeCategoryKey,
+  isValidDateKey,
+  parseBoundedFiniteNumber,
+  parseTimezoneOffsetMinutes,
+} from '../utils/validation.js';
 
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_SUBTASKS_PER_TEMPLATE_ITEM = 50;
 
 function sanitizeTemplateTasks(rawTasks) {
   if (!Array.isArray(rawTasks) || rawTasks.length === 0) {
@@ -38,6 +44,12 @@ function sanitizeTemplateTasks(rawTasks) {
       return { error: `Template task "${title}" has endHHMM earlier than startHHMM.` };
     }
 
+    if (Array.isArray(raw.subtasks) && raw.subtasks.length > MAX_SUBTASKS_PER_TEMPLATE_ITEM) {
+      return {
+        error: `Template task "${title}" cannot exceed ${MAX_SUBTASKS_PER_TEMPLATE_ITEM} sub-tasks.`,
+      };
+    }
+
     const subtasks = Array.isArray(raw.subtasks)
       ? raw.subtasks
           .map((sub) => {
@@ -52,6 +64,25 @@ function sanitizeTemplateTasks(rawTasks) {
           .filter(Boolean)
       : [];
 
+    let durationMinutes = 30;
+    if (raw.durationMinutes !== undefined && raw.durationMinutes !== null) {
+      const parsedDur = parseBoundedFiniteNumber(raw.durationMinutes, {
+        min: 1,
+        max: 1440,
+        integer: true,
+        fieldName: 'durationMinutes',
+      });
+      if (parsedDur.error) {
+        return { error: parsedDur.error };
+      }
+      durationMinutes = parsedDur.value;
+    }
+
+    const category =
+      typeof raw.category === 'string' && raw.category.trim() && isSafeCategoryKey(raw.category)
+        ? raw.category.trim().slice(0, 40)
+        : 'Deep Work';
+
     items.push({
       templateItemId:
         typeof raw.templateItemId === 'string' && raw.templateItemId.trim()
@@ -60,11 +91,8 @@ function sanitizeTemplateTasks(rawTasks) {
       title,
       description:
         typeof raw.description === 'string' ? raw.description.trim().slice(0, 400) : '',
-      category:
-        typeof raw.category === 'string' && raw.category.trim()
-          ? raw.category.trim().slice(0, 40)
-          : 'Deep Work',
-      durationMinutes: Math.max(1, Math.min(1440, Math.round(Number(raw.durationMinutes) || 30))),
+      category,
+      durationMinutes,
       startHHMM: startHHMM && endHHMM ? startHHMM : null,
       endHHMM: startHHMM && endHHMM ? endHHMM : null,
       subtasks,
@@ -119,15 +147,14 @@ export async function deleteTemplate(req, res, next) {
       return res.status(400).json({ error: 'Invalid template ID format.' });
     }
 
-    const template = await RoutineTemplate.findById(id);
+    const template = await RoutineTemplate.findOneAndDelete({
+      _id: id,
+      userId: req.user._id,
+    });
     if (!template) {
       return res.status(404).json({ error: 'Routine template not found.' });
     }
-    if (template.userId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ error: 'Forbidden: you do not own this routine template.' });
-    }
 
-    await template.deleteOne();
     return res.status(200).json({ message: 'Routine template deleted.', id });
   } catch (err) {
     return next(err);
@@ -141,19 +168,21 @@ export async function applyTemplate(req, res, next) {
       return res.status(400).json({ error: 'Invalid template ID format.' });
     }
 
-    const template = await RoutineTemplate.findById(id);
+    const template = await RoutineTemplate.findOne({ _id: id, userId: req.user._id });
     if (!template) {
       return res.status(404).json({ error: 'Routine template not found.' });
     }
-    if (template.userId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ error: 'Forbidden: you do not own this routine template.' });
-    }
 
     const { dateKey, timezoneOffsetMinutes = 0 } = req.body || {};
-    if (typeof dateKey !== 'string' || !DATE_KEY_REGEX.test(dateKey.trim())) {
+    if (typeof dateKey !== 'string' || !isValidDateKey(dateKey.trim())) {
       return res.status(400).json({ error: 'A valid dateKey (YYYY-MM-DD) is required.' });
     }
+    const offsetResult = parseTimezoneOffsetMinutes(timezoneOffsetMinutes, 0);
+    if (offsetResult.error) {
+      return res.status(400).json({ error: offsetResult.error });
+    }
     const cleanDateKey = dateKey.trim();
+    const safeTzOffset = offsetResult.value;
     const templateIdStr = template._id.toString();
 
     // Prevent duplicating already-applied template tasks on the same day
@@ -179,11 +208,11 @@ export async function applyTemplate(req, res, next) {
 
       const scheduledStart =
         item.startHHMM && item.endHHMM
-          ? combineDateKeyAndHHMMToDate(cleanDateKey, item.startHHMM, timezoneOffsetMinutes)
+          ? combineDateKeyAndHHMMToDate(cleanDateKey, item.startHHMM, safeTzOffset)
           : null;
       const scheduledEnd =
         item.startHHMM && item.endHHMM
-          ? combineDateKeyAndHHMMToDate(cleanDateKey, item.endHHMM, timezoneOffsetMinutes)
+          ? combineDateKeyAndHHMMToDate(cleanDateKey, item.endHHMM, safeTzOffset)
           : null;
 
       docsToInsert.push({

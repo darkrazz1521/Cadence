@@ -1,9 +1,23 @@
-function escapeIcsText(value) {
-  return String(value || '')
+const SAFE_DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+export function escapeIcsText(value) {
+  return String(value ?? '')
     .replace(/\\/g, '\\\\')
-    .replace(/\r?\n/g, '\\n')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/[\u0000-\u001F\u007F\u2028\u2029]/g, '')
     .replace(/,/g, '\\,')
     .replace(/;/g, '\\;');
+}
+
+function resolveSafeDateLabel(dateKey) {
+  const raw = typeof dateKey === 'string' ? dateKey.trim() : '';
+  return SAFE_DATE_KEY_REGEX.test(raw) ? raw : escapeIcsText(raw || 'Schedule');
+}
+
+function resolveSafeFilenameKey(dateKey) {
+  const raw = typeof dateKey === 'string' ? dateKey.trim() : '';
+  if (SAFE_DATE_KEY_REGEX.test(raw)) return raw;
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '') || 'schedule';
 }
 
 function formatIcsUtcTimestamp(dateInput) {
@@ -24,13 +38,14 @@ export function buildDailyIcsContent(tasks = [], dateKey) {
     );
 
   const nowStamp = formatIcsUtcTimestamp(new Date());
+  const safeCalLabel = resolveSafeDateLabel(dateKey);
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Cadence//Time-Blocking App//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:Cadence (${dateKey})`,
+    `X-WR-CALNAME:Cadence (${safeCalLabel})`,
   ];
 
   for (const task of scheduled) {
@@ -80,7 +95,7 @@ export function downloadDailyIcs(tasks = [], dateKey) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = `cadence-${dateKey}.ics`;
+  anchor.download = `cadence-${resolveSafeFilenameKey(dateKey)}.ics`;
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);

@@ -1,7 +1,12 @@
-import { getLocalDateKey } from './timeUtils';
+import { getLocalDateKey } from './timeUtils.js';
 
-function escapeCsvCell(value) {
-  const str = String(value ?? '');
+const CSV_FORMULA_PREFIX_REGEX = /^[\s\u0000-\u001F]*[=+\-@]|^[\t\r]/;
+
+export function escapeCsvCell(value) {
+  let str = String(value ?? '').replace(/\u0000/g, '');
+  if (CSV_FORMULA_PREFIX_REGEX.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

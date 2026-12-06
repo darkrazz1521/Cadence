@@ -1,6 +1,9 @@
+import { isForbiddenObjectKey } from '../utils/validation.js';
+
 /**
- * Strips NoSQL operator keys (starting with '$' or containing '.') and control characters
- * from incoming JSON payloads and query params (SRS Sec. 5.2).
+ * Strips NoSQL operator keys (starting with '$' or containing '.'), prototype-pollution keys
+ * ('__proto__', 'constructor', 'prototype'), and control characters from incoming payloads
+ * and query params (SRS Sec. 5.2).
  */
 function sanitizeValue(value) {
   if (typeof value === 'string') {
@@ -12,10 +15,15 @@ function sanitizeValue(value) {
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     const cleanObj = {};
     for (const [key, val] of Object.entries(value)) {
-      if (key.startsWith('$') || key.includes('.')) {
+      if (key.startsWith('$') || key.includes('.') || isForbiddenObjectKey(key)) {
         continue;
       }
-      cleanObj[key] = sanitizeValue(val);
+      Object.defineProperty(cleanObj, key, {
+        value: sanitizeValue(val),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     return cleanObj;
   }
@@ -35,7 +43,7 @@ export function sanitizeMiddleware(req, _res, next) {
   }
   if (req.query && typeof req.query === 'object') {
     for (const key of Object.keys(req.query)) {
-      if (key.startsWith('$') || key.includes('.')) {
+      if (key.startsWith('$') || key.includes('.') || isForbiddenObjectKey(key)) {
         delete req.query[key];
       } else {
         req.query[key] = sanitizeValue(req.query[key]);

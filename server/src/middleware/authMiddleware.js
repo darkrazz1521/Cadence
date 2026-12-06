@@ -53,7 +53,10 @@ export async function authMiddleware(req, res, next) {
       return res.status(500).json({ error: 'Server authentication is not configured.' });
     }
 
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
+    if (!decoded || typeof decoded.sub !== 'string') {
+      return res.status(401).json({ error: 'Invalid authentication token.' });
+    }
     const user = await User.findById(decoded.sub);
     if (!user) {
       return res.status(401).json({ error: 'Account no longer exists or token is invalid.' });

@@ -1,4 +1,5 @@
 import { getWeekdayFromDateKey } from './recurrence.js';
+import { isSafeCategoryKey } from './validation.js';
 
 const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = [
@@ -65,16 +66,20 @@ export function buildTaskAnalytics(tasks, { days = 90, todayKey }) {
     });
   }
 
-  const weeklyCategorySeconds = {};
+  const weeklyCategorySeconds = Object.create(null);
   const categoryStats = new Map();
   let totalFocusedSecondsRange = 0;
 
   for (const task of tasks) {
     if (!task || task.isInbox || !task.dateKey) continue;
     const key = task.dateKey;
-    const plannedMins = Math.max(0, Number(task.durationMinutes) || 0);
-    const actualSecs = Math.max(0, Number(task.actualTimeSpentSeconds) || 0);
-    const category = task.category || 'Deep Work';
+    const rawPlanned = Number(task.durationMinutes);
+    const plannedMins = Number.isFinite(rawPlanned) && rawPlanned > 0 ? rawPlanned : 0;
+    const rawActual = Number(task.actualTimeSpentSeconds);
+    const actualSecs = Number.isFinite(rawActual) && rawActual > 0 ? rawActual : 0;
+    const category = isSafeCategoryKey(task.category)
+      ? task.category.trim().slice(0, 40)
+      : 'Deep Work';
 
     const bucket = dayMap.get(key);
     if (bucket) {
@@ -88,7 +93,10 @@ export function buildTaskAnalytics(tasks, { days = 90, todayKey }) {
     }
 
     if (key >= weekStartKey && key <= todayKey && actualSecs > 0) {
-      weeklyCategorySeconds[category] = (weeklyCategorySeconds[category] || 0) + actualSecs;
+      const prev = Object.hasOwn(weeklyCategorySeconds, category)
+        ? weeklyCategorySeconds[category]
+        : 0;
+      weeklyCategorySeconds[category] = prev + actualSecs;
     }
 
     if (bucket && actualSecs > 0 && plannedMins > 0) {
@@ -191,7 +199,7 @@ export function buildTaskAnalytics(tasks, { days = 90, todayKey }) {
     },
     heatmap,
     last7Days,
-    weeklyCategorySeconds,
+    weeklyCategorySeconds: { ...weeklyCategorySeconds },
     estimationAccuracy,
   };
 }

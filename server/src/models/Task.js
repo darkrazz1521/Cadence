@@ -82,6 +82,7 @@ const taskSchema = new mongoose.Schema(
     actualTimeSpentSeconds: {
       type: Number,
       min: 0,
+      max: [31622400, 'actualTimeSpentSeconds exceeds allowed range'],
       default: 0,
     },
     isInbox: {
@@ -108,20 +109,29 @@ const taskSchema = new mongoose.Schema(
     recurrenceSourceId: {
       type: String,
       default: null,
+      maxlength: 64,
       index: true,
     },
     templateId: {
       type: String,
       default: null,
+      maxlength: 64,
       index: true,
     },
     templateItemId: {
       type: String,
       default: null,
+      maxlength: 64,
     },
     subtasks: {
       type: [subtaskSchema],
       default: [],
+      validate: {
+        validator(arr) {
+          return !Array.isArray(arr) || arr.length <= 50;
+        },
+        message: 'Task cannot exceed 50 sub-tasks',
+      },
     },
   },
   {

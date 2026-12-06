@@ -29,16 +29,19 @@ const dailyReflectionSchema = new mongoose.Schema(
     completedCount: {
       type: Number,
       min: 0,
+      max: 10000,
       default: 0,
     },
     plannedCount: {
       type: Number,
       min: 0,
+      max: 10000,
       default: 0,
     },
     focusedSeconds: {
       type: Number,
       min: 0,
+      max: 31622400,
       default: 0,
     },
   },

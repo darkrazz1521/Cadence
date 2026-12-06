@@ -36,7 +36,7 @@ function isSafeHttpUrl(candidate) {
 export function LinkifiedText({ text, linkClassName = '' }) {
   if (!text) return null;
 
-  const parts = String(text).split(URL_SPLIT_REGEX);
+  const parts = String(text).slice(0, 2000).split(URL_SPLIT_REGEX);
   const resolvedLinkClass =
     linkClassName ||
     'font-medium text-[#E11D48] underline decoration-rose-300 underline-offset-2 hover:text-[#BE185D] break-all';

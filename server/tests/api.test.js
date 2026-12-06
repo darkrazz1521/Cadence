@@ -260,13 +260,13 @@ test('Tasks CRUD, date filtering, schedule validation, bulk import, and ownershi
     token: tokenB,
     body: { title: 'Hijacked' },
   });
-  assert.equal(patchForbidden.status, 403);
+  assert.equal(patchForbidden.status, 404);
 
   const deleteForbidden = await api(`/api/tasks/${taskA.id}`, {
     method: 'DELETE',
     token: tokenB,
   });
-  assert.equal(deleteForbidden.status, 403);
+  assert.equal(deleteForbidden.status, 404);
 
   // User A can delete their own task
   const deleteOk = await api(`/api/tasks/${taskA.id}`, {
@@ -494,19 +494,19 @@ test('Phase 5: Routine Templates CRUD, idempotent apply, and ownership enforceme
   const dayTasks = await api('/api/tasks?date=2026-12-08', { token: tokenA });
   assert.equal(dayTasks.data.tasks.length, 2);
 
-  // User B ownership checks (403 Forbidden)
+  // User B ownership checks (uniform 404 to prevent ObjectId existence oracle)
   const applyForbidden = await api(`/api/templates/${tplId}/apply`, {
     method: 'POST',
     token: tokenB,
     body: { dateKey: '2026-12-08' },
   });
-  assert.equal(applyForbidden.status, 403);
+  assert.equal(applyForbidden.status, 404);
 
   const deleteForbidden = await api(`/api/templates/${tplId}`, {
     method: 'DELETE',
     token: tokenB,
   });
-  assert.equal(deleteForbidden.status, 403);
+  assert.equal(deleteForbidden.status, 404);
 
   // User A deletes template
   const deleteOk = await api(`/api/templates/${tplId}`, {
@@ -624,7 +624,7 @@ test('Phase 6: Smart Rollover incompleteOnly query, move_to_date, send_to_inbox,
   });
   assert.equal(yestAfter.data.tasks.length, 0);
 
-  // Cross-user ownership check (403)
+  // Cross-user ownership check (uniform 404)
   const forbidden = await api('/api/tasks/rollover', {
     method: 'POST',
     token: tokenB,
@@ -634,7 +634,7 @@ test('Phase 6: Smart Rollover incompleteOnly query, move_to_date, send_to_inbox,
       action: 'move_to_date',
     },
   });
-  assert.equal(forbidden.status, 403);
+  assert.equal(forbidden.status, 404);
 });
 
 test('Phase 7 Analytics: heatmap, streaks, 7-day planned vs actual, estimation accuracy, and user isolation', async () => {

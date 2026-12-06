@@ -7,8 +7,16 @@ import {
   shiftDateKeyUtc,
 } from '../utils/analytics.js';
 import { doesRecurrenceMatchDate, shiftDateByKeyDelta } from '../utils/recurrence.js';
+import {
+  getInclusiveDateSpanDays,
+  isSafeCategoryKey,
+  isValidDateKey,
+  parseBoundedFiniteNumber,
+} from '../utils/validation.js';
 
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_SUBTASKS_PER_TASK = 50;
+const MAX_ACTUAL_SECONDS = 31622400; // 366 days
+const MAX_TASK_RANGE_DAYS = 90;
 const ALLOWED_STATUSES = new Set(['pending', 'in_progress', 'completed']);
 const ALLOWED_RECURRENCES = new Set(['none', 'daily', 'weekdays', 'weekly']);
 const ALLOWED_PRIORITIES = new Set(['p1', 'p2', 'p3']);
@@ -40,6 +48,7 @@ function parseScheduleDates(scheduledStart, scheduledEnd) {
 function sanitizeSubtasks(rawSubtasks, resetCompletion = false) {
   if (!Array.isArray(rawSubtasks)) return [];
   return rawSubtasks
+    .slice(0, MAX_SUBTASKS_PER_TASK)
     .map((sub) => {
       if (!sub || typeof sub !== 'object') return null;
       const title = typeof sub.title === 'string' ? sub.title.trim().slice(0, 160) : '';
@@ -57,10 +66,37 @@ function sanitizeSubtasks(rawSubtasks, resetCompletion = false) {
     .filter(Boolean);
 }
 
+function resolveOptionalDuration(rawDuration, fallback = 30) {
+  if (rawDuration === undefined || rawDuration === null) {
+    return { value: fallback, error: null };
+  }
+  return parseBoundedFiniteNumber(rawDuration, {
+    min: 1,
+    max: 1440,
+    integer: true,
+    fieldName: 'durationMinutes',
+  });
+}
+
+function resolveCategory(rawCategory, fallback = 'Deep Work') {
+  if (typeof rawCategory !== 'string' || !rawCategory.trim()) return fallback;
+  return isSafeCategoryKey(rawCategory) ? rawCategory.trim().slice(0, 40) : fallback;
+}
+
+function sanitizeOptionalRefId(rawVal) {
+  if (typeof rawVal !== 'string') return null;
+  const trimmed = rawVal.trim().slice(0, 64);
+  return trimmed || null;
+}
+
 function buildTaskPayload(body, userId) {
   const title = typeof body.title === 'string' ? body.title.trim().slice(0, 140) : '';
   if (!title) {
     return { error: 'Task title is required.' };
+  }
+
+  if (Array.isArray(body.subtasks) && body.subtasks.length > MAX_SUBTASKS_PER_TASK) {
+    return { error: `A task cannot exceed ${MAX_SUBTASKS_PER_TASK} sub-tasks.` };
   }
 
   let priority = 'p2';
@@ -82,10 +118,10 @@ function buildTaskPayload(body, userId) {
   const isInbox = Boolean(body.isInbox);
 
   if (isInbox) {
-    const durationMinutes =
-      body.durationMinutes !== undefined
-        ? Math.max(1, Math.min(1440, Math.round(Number(body.durationMinutes) || 30)))
-        : 30;
+    const parsedDur = resolveOptionalDuration(body.durationMinutes, 30);
+    if (parsedDur.error) {
+      return { error: parsedDur.error };
+    }
 
     return {
       data: {
@@ -93,16 +129,13 @@ function buildTaskPayload(body, userId) {
         title,
         description:
           typeof body.description === 'string' ? body.description.trim().slice(0, 400) : '',
-        category:
-          typeof body.category === 'string' && body.category.trim()
-            ? body.category.trim().slice(0, 40)
-            : 'Deep Work',
+        category: resolveCategory(body.category, 'Deep Work'),
         priority,
         energy,
         status: 'pending',
         scheduledStart: null,
         scheduledEnd: null,
-        durationMinutes,
+        durationMinutes: parsedDur.value,
         actualTimeSpentSeconds: 0,
         isInbox: true,
         dateKey: null,
@@ -127,20 +160,33 @@ function buildTaskPayload(body, userId) {
   if (!dateKey) {
     dateKey = getLocalDateKeyFallback(new Date());
   }
-  if (!DATE_KEY_REGEX.test(dateKey)) {
+  if (!isValidDateKey(dateKey)) {
     return { error: 'dateKey must use YYYY-MM-DD format.' };
   }
 
   const status = ALLOWED_STATUSES.has(body.status) ? body.status : 'pending';
   const recurrence = ALLOWED_RECURRENCES.has(body.recurrence) ? body.recurrence : 'none';
-  const durationMinutes =
-    body.durationMinutes !== undefined
-      ? Math.max(1, Math.min(1440, Math.round(Number(body.durationMinutes) || 30)))
-      : start && end
-      ? Math.max(1, Math.round((end.getTime() - start.getTime()) / 60000))
-      : 30;
 
-  const actualTimeSpentSeconds = Math.max(0, Math.floor(Number(body.actualTimeSpentSeconds) || 0));
+  const defaultDur =
+    start && end ? Math.max(1, Math.min(1440, Math.round((end.getTime() - start.getTime()) / 60000))) : 30;
+  const parsedDur = resolveOptionalDuration(body.durationMinutes, defaultDur);
+  if (parsedDur.error) {
+    return { error: parsedDur.error };
+  }
+
+  let actualTimeSpentSeconds = 0;
+  if (body.actualTimeSpentSeconds !== undefined && body.actualTimeSpentSeconds !== null) {
+    const parsedSecs = parseBoundedFiniteNumber(body.actualTimeSpentSeconds, {
+      min: 0,
+      max: MAX_ACTUAL_SECONDS,
+      integer: true,
+      fieldName: 'actualTimeSpentSeconds',
+    });
+    if (parsedSecs.error) {
+      return { error: parsedSecs.error };
+    }
+    actualTimeSpentSeconds = Math.floor(Number(body.actualTimeSpentSeconds));
+  }
 
   return {
     data: {
@@ -148,24 +194,20 @@ function buildTaskPayload(body, userId) {
       title,
       description:
         typeof body.description === 'string' ? body.description.trim().slice(0, 400) : '',
-      category:
-        typeof body.category === 'string' && body.category.trim()
-          ? body.category.trim().slice(0, 40)
-          : 'Deep Work',
+      category: resolveCategory(body.category, 'Deep Work'),
       priority,
       energy,
       status,
       scheduledStart: start,
       scheduledEnd: end,
-      durationMinutes,
+      durationMinutes: parsedDur.value,
       actualTimeSpentSeconds,
       isInbox: false,
       dateKey,
       recurrence,
-      recurrenceSourceId:
-        typeof body.recurrenceSourceId === 'string' ? body.recurrenceSourceId : null,
-      templateId: typeof body.templateId === 'string' ? body.templateId : null,
-      templateItemId: typeof body.templateItemId === 'string' ? body.templateItemId : null,
+      recurrenceSourceId: sanitizeOptionalRefId(body.recurrenceSourceId),
+      templateId: sanitizeOptionalRefId(body.templateId),
+      templateItemId: sanitizeOptionalRefId(body.templateItemId),
       subtasks: sanitizeSubtasks(body.subtasks),
     },
   };
@@ -238,11 +280,13 @@ export async function getTasks(req, res, next) {
     const { date, startDate, endDate, inbox, incompleteOnly, includeAll } = req.query;
 
     if (includeAll === 'true') {
-      const allTasks = await Task.find({ userId: req.user._id }).sort({
-        dateKey: -1,
-        scheduledStart: 1,
-        createdAt: -1,
-      });
+      const allTasks = await Task.find({ userId: req.user._id })
+        .sort({
+          dateKey: -1,
+          scheduledStart: 1,
+          createdAt: -1,
+        })
+        .limit(2000);
       return res.status(200).json({ tasks: allTasks.map((t) => t.toJSON()) });
     }
 
@@ -250,7 +294,9 @@ export async function getTasks(req, res, next) {
       const inboxTasks = await Task.find({
         userId: req.user._id,
         isInbox: true,
-      }).sort({ createdAt: -1 });
+      })
+        .sort({ createdAt: -1 })
+        .limit(1000);
       return res.status(200).json({ tasks: inboxTasks.map((t) => t.toJSON()) });
     }
 
@@ -260,12 +306,17 @@ export async function getTasks(req, res, next) {
       if (
         typeof startDate !== 'string' ||
         typeof endDate !== 'string' ||
-        !DATE_KEY_REGEX.test(startDate) ||
-        !DATE_KEY_REGEX.test(endDate) ||
+        !isValidDateKey(startDate) ||
+        !isValidDateKey(endDate) ||
         endDate < startDate
       ) {
         return res.status(400).json({
           error: 'startDate and endDate must be valid YYYY-MM-DD keys with endDate >= startDate.',
+        });
+      }
+      if (getInclusiveDateSpanDays(startDate, endDate) > MAX_TASK_RANGE_DAYS) {
+        return res.status(400).json({
+          error: `Date range cannot exceed ${MAX_TASK_RANGE_DAYS} days.`,
         });
       }
 
@@ -280,7 +331,7 @@ export async function getTasks(req, res, next) {
 
       filter.dateKey = { $gte: startDate, $lte: endDate };
     } else if (date !== undefined) {
-      if (typeof date !== 'string' || !DATE_KEY_REGEX.test(date)) {
+      if (typeof date !== 'string' || !isValidDateKey(date)) {
         return res.status(400).json({ error: 'Query parameter "date" must be YYYY-MM-DD.' });
       }
       if (incompleteOnly !== 'true') {
@@ -293,7 +344,7 @@ export async function getTasks(req, res, next) {
       filter.status = { $ne: 'completed' };
     }
 
-    const tasks = await Task.find(filter).sort({ scheduledStart: 1, createdAt: -1 });
+    const tasks = await Task.find(filter).sort({ scheduledStart: 1, createdAt: -1 }).limit(2000);
     return res.status(200).json({ tasks: tasks.map((t) => t.toJSON()) });
   } catch (err) {
     return next(err);
@@ -361,12 +412,9 @@ export async function updateTask(req, res, next) {
       return res.status(400).json({ error: 'Invalid task ID format.' });
     }
 
-    const task = await Task.findById(id);
+    const task = await Task.findOne({ _id: id, userId: req.user._id });
     if (!task) {
       return res.status(404).json({ error: 'Task not found.' });
-    }
-    if (task.userId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ error: 'Forbidden: you do not own this task.' });
     }
 
     const updates = req.body || {};
@@ -385,8 +433,10 @@ export async function updateTask(req, res, next) {
     }
 
     if (updates.category !== undefined && typeof updates.category === 'string') {
-      const cleanCat = updates.category.trim().slice(0, 40);
-      if (cleanCat) task.category = cleanCat;
+      if (!isSafeCategoryKey(updates.category)) {
+        return res.status(400).json({ error: 'Invalid category name.' });
+      }
+      task.category = updates.category.trim().slice(0, 40);
     }
 
     if (updates.priority !== undefined) {
@@ -437,7 +487,7 @@ export async function updateTask(req, res, next) {
         if (
           updates.dateKey === null ||
           typeof updates.dateKey !== 'string' ||
-          !DATE_KEY_REGEX.test(updates.dateKey.trim())
+          !isValidDateKey(updates.dateKey.trim())
         ) {
           return res.status(400).json({ error: 'dateKey must use YYYY-MM-DD format.' });
         }
@@ -467,22 +517,35 @@ export async function updateTask(req, res, next) {
     }
 
     if (updates.durationMinutes !== undefined) {
-      const mins = Number(updates.durationMinutes);
-      if (Number.isNaN(mins) || mins < 1 || mins > 1440) {
-        return res.status(400).json({ error: 'durationMinutes must be between 1 and 1440.' });
+      const parsedDur = parseBoundedFiniteNumber(updates.durationMinutes, {
+        min: 1,
+        max: 1440,
+        integer: true,
+        fieldName: 'durationMinutes',
+      });
+      if (parsedDur.error) {
+        return res.status(400).json({ error: parsedDur.error });
       }
-      task.durationMinutes = Math.round(mins);
+      task.durationMinutes = parsedDur.value;
     }
 
     if (updates.actualTimeSpentSeconds !== undefined) {
-      const secs = Number(updates.actualTimeSpentSeconds);
-      if (Number.isNaN(secs) || secs < 0) {
-        return res.status(400).json({ error: 'actualTimeSpentSeconds cannot be negative.' });
+      const parsedSecs = parseBoundedFiniteNumber(updates.actualTimeSpentSeconds, {
+        min: 0,
+        max: MAX_ACTUAL_SECONDS,
+        integer: false,
+        fieldName: 'actualTimeSpentSeconds',
+      });
+      if (parsedSecs.error) {
+        return res.status(400).json({ error: parsedSecs.error });
       }
-      task.actualTimeSpentSeconds = Math.floor(secs);
+      task.actualTimeSpentSeconds = Math.floor(parsedSecs.value);
     }
 
     if (updates.subtasks !== undefined) {
+      if (Array.isArray(updates.subtasks) && updates.subtasks.length > MAX_SUBTASKS_PER_TASK) {
+        return res.status(400).json({ error: `A task cannot exceed ${MAX_SUBTASKS_PER_TASK} sub-tasks.` });
+      }
       task.subtasks = sanitizeSubtasks(updates.subtasks);
     }
 
@@ -500,15 +563,11 @@ export async function deleteTask(req, res, next) {
       return res.status(400).json({ error: 'Invalid task ID format.' });
     }
 
-    const task = await Task.findById(id);
+    const task = await Task.findOneAndDelete({ _id: id, userId: req.user._id });
     if (!task) {
       return res.status(404).json({ error: 'Task not found.' });
     }
-    if (task.userId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ error: 'Forbidden: you do not own this task.' });
-    }
 
-    await task.deleteOne();
     return res.status(200).json({ message: 'Task deleted.', id });
   } catch (err) {
     return next(err);
@@ -544,21 +603,17 @@ export async function rolloverTasks(req, res, next) {
         typeof targetDateKey === 'string' && targetDateKey.trim()
           ? targetDateKey.trim()
           : getLocalDateKeyFallback(new Date());
-      if (!DATE_KEY_REGEX.test(resolvedTargetDate)) {
+      if (!isValidDateKey(resolvedTargetDate)) {
         return res.status(400).json({ error: 'targetDateKey must use YYYY-MM-DD format.' });
       }
     }
 
-    const foundTasks = await Task.find({ _id: { $in: uniqueIds } });
-    if (foundTasks.length === 0) {
-      return res.status(404).json({ error: 'No matching tasks found.' });
-    }
-
-    const unauthorized = foundTasks.some(
-      (t) => t.userId.toString() !== req.user._id.toString()
-    );
-    if (unauthorized) {
-      return res.status(403).json({ error: 'Forbidden: you do not own all selected tasks.' });
+    const foundTasks = await Task.find({
+      _id: { $in: uniqueIds },
+      userId: req.user._id,
+    });
+    if (foundTasks.length !== uniqueIds.length) {
+      return res.status(404).json({ error: 'One or more tasks were not found.' });
     }
 
     const updatedTasks = [];
@@ -602,7 +657,7 @@ export async function getTaskAnalytics(req, res, next) {
 
     const rawToday = typeof req.query.today === 'string' ? req.query.today.trim() : '';
     const todayKey = rawToday || getLocalDateKeyFallback(new Date());
-    if (!DATE_KEY_REGEX.test(todayKey)) {
+    if (!isValidDateKey(todayKey)) {
       return res.status(400).json({ error: 'today query parameter must use YYYY-MM-DD format.' });
     }
 

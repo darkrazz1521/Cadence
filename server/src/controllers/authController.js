@@ -17,7 +17,7 @@ function signAuthToken(user) {
       email: user.email,
     },
     secret,
-    { expiresIn }
+    { expiresIn, algorithm: 'HS256' }
   );
 }
 
@@ -28,16 +28,22 @@ export async function register(req, res, next) {
     if (typeof name !== 'string' || !name.trim()) {
       return res.status(400).json({ error: 'Name is required.' });
     }
-    if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    const cleanEmail = typeof email === 'string' ? email.trim() : '';
+    if (!cleanEmail || cleanEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ error: 'Please provide a valid email address.' });
     }
-    if (typeof password !== 'string' || password.length < 6) {
+    if (typeof password !== 'string' || password.length < 8) {
       return res
         .status(400)
-        .json({ error: 'Password must be at least 6 characters long.' });
+        .json({ error: 'Password must be at least 8 characters long.' });
+    }
+    if (password.length > 128) {
+      return res
+        .status(400)
+        .json({ error: 'Password cannot exceed 128 characters.' });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail = cleanEmail.toLowerCase();
     const existing = await User.findOne({ email: normalizedEmail });
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
@@ -64,8 +70,17 @@ export async function login(req, res, next) {
   try {
     const { email, password } = req.body || {};
 
-    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
+    if (
+      typeof email !== 'string' ||
+      !email.trim() ||
+      email.trim().length > 254 ||
+      typeof password !== 'string' ||
+      !password
+    ) {
       return res.status(400).json({ error: 'Email and password are required.' });
+    }
+    if (password.length > 128) {
+      return res.status(400).json({ error: 'Password cannot exceed 128 characters.' });
     }
 
     const normalizedEmail = email.trim().toLowerCase();

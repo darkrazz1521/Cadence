@@ -1,13 +1,12 @@
 import { DailyReflection } from '../models/DailyReflection.js';
-
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+import { isValidDateKey, parseBoundedFiniteNumber } from '../utils/validation.js';
 
 export async function getReflections(req, res, next) {
   try {
     const { date, limit } = req.query;
 
     if (date !== undefined) {
-      if (typeof date !== 'string' || !DATE_KEY_REGEX.test(date.trim())) {
+      if (typeof date !== 'string' || !isValidDateKey(date.trim())) {
         return res.status(400).json({ error: 'Query parameter "date" must use YYYY-MM-DD.' });
       }
       const doc = await DailyReflection.findOne({
@@ -19,7 +18,10 @@ export async function getReflections(req, res, next) {
       });
     }
 
-    const parsedLimit = Math.max(1, Math.min(100, Math.round(Number(limit) || 30)));
+    const parsedLimit =
+      limit !== undefined && Number.isFinite(Number(limit))
+        ? Math.max(1, Math.min(100, Math.round(Number(limit))))
+        : 30;
     const docs = await DailyReflection.find({ userId: req.user._id })
       .sort({ dateKey: -1 })
       .limit(parsedLimit);
@@ -35,7 +37,7 @@ export async function getReflections(req, res, next) {
 export async function upsertReflection(req, res, next) {
   try {
     const dateKey = typeof req.params.dateKey === 'string' ? req.params.dateKey.trim() : '';
-    if (!DATE_KEY_REGEX.test(dateKey)) {
+    if (!isValidDateKey(dateKey)) {
       return res.status(400).json({ error: 'dateKey parameter must use YYYY-MM-DD format.' });
     }
 
@@ -44,12 +46,48 @@ export async function upsertReflection(req, res, next) {
       return res.status(400).json({ error: 'winOfDay must be a string.' });
     }
 
+    let safeCompleted = 0;
+    if (completedCount !== undefined && completedCount !== null) {
+      const parsed = parseBoundedFiniteNumber(completedCount, {
+        min: 0,
+        max: 10000,
+        integer: true,
+        fieldName: 'completedCount',
+      });
+      if (parsed.error) return res.status(400).json({ error: parsed.error });
+      safeCompleted = parsed.value;
+    }
+
+    let safePlanned = 0;
+    if (plannedCount !== undefined && plannedCount !== null) {
+      const parsed = parseBoundedFiniteNumber(plannedCount, {
+        min: 0,
+        max: 10000,
+        integer: true,
+        fieldName: 'plannedCount',
+      });
+      if (parsed.error) return res.status(400).json({ error: parsed.error });
+      safePlanned = parsed.value;
+    }
+
+    let safeFocusedSeconds = 0;
+    if (focusedSeconds !== undefined && focusedSeconds !== null) {
+      const parsed = parseBoundedFiniteNumber(focusedSeconds, {
+        min: 0,
+        max: 31622400,
+        integer: true,
+        fieldName: 'focusedSeconds',
+      });
+      if (parsed.error) return res.status(400).json({ error: parsed.error });
+      safeFocusedSeconds = parsed.value;
+    }
+
     const cleanWin = winOfDay.trim().slice(0, 500);
     const update = {
       winOfDay: cleanWin,
-      completedCount: Math.max(0, Math.round(Number(completedCount) || 0)),
-      plannedCount: Math.max(0, Math.round(Number(plannedCount) || 0)),
-      focusedSeconds: Math.max(0, Math.floor(Number(focusedSeconds) || 0)),
+      completedCount: safeCompleted,
+      plannedCount: safePlanned,
+      focusedSeconds: safeFocusedSeconds,
     };
 
     const doc = await DailyReflection.findOneAndUpdate(

@@ -321,6 +321,7 @@ export function AuthPage() {
                     <input
                       type="text"
                       required={isRegister}
+                      maxLength={80}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Alex Rivera"
@@ -338,6 +339,7 @@ export function AuthPage() {
                 <input
                   type="email"
                   required
+                  maxLength={254}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
@@ -353,10 +355,11 @@ export function AuthPage() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
-                  minLength={6}
+                  minLength={isRegister ? 8 : undefined}
+                  maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={isRegister ? 'Minimum 6 characters' : 'Enter your password'}
+                  placeholder={isRegister ? 'Minimum 8 characters' : 'Enter your password'}
                   className="w-full rounded-xl border border-rose-900/[0.11] bg-white py-2.5 pl-10 pr-10 text-sm text-[#2A1822] shadow-2xs placeholder:text-[#9D7688] transition focus:border-rose-400 focus:ring-4 focus:ring-rose-500/10 focus:outline-none"
                 />
                 <button
@@ -368,6 +371,11 @@ export function AuthPage() {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              {isRegister && (
+                <p className="mt-1.5 text-[11px] text-[#6E5361]">
+                  Use 8–128 characters to protect your account.
+                </p>
+              )}
             </div>
 
             {localTaskCount > 0 && (

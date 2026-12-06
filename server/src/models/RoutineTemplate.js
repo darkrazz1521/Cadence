@@ -68,6 +68,12 @@ const templateItemSchema = new mongoose.Schema(
     subtasks: {
       type: [templateSubtaskSchema],
       default: [],
+      validate: {
+        validator(arr) {
+          return !Array.isArray(arr) || arr.length <= 50;
+        },
+        message: 'Template task cannot exceed 50 sub-tasks.',
+      },
     },
   },
   { _id: false }

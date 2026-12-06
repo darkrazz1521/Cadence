@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { errorHandler, notFoundHandler } from './middleware/errorMiddleware.js';
 import { sanitizeMiddleware } from './middleware/sanitizeMiddleware.js';
@@ -10,8 +11,24 @@ import reflectionRoutes from './routes/reflectionRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
 import templateRoutes from './routes/templateRoutes.js';
 
-export function createApp() {
+function createRateLimiter({ windowMs, limit, errorMessage }) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: errorMessage },
+  });
+}
+
+export function createApp(options = {}) {
   const app = express();
+
+  const trustProxyHops =
+    options.trustProxy ?? Number(process.env.TRUST_PROXY ?? 1);
+  if (Number.isFinite(trustProxyHops) && trustProxyHops > 0) {
+    app.set('trust proxy', trustProxyHops);
+  }
 
   const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
     .split(',')
@@ -25,7 +42,9 @@ export function createApp() {
         if (!origin || allowedOrigins.includes(origin)) {
           return callback(null, true);
         }
-        return callback(new Error('Origin not allowed by CORS'));
+        const corsErr = new Error('Origin not allowed by CORS');
+        corsErr.statusCode = 403;
+        return callback(corsErr);
       },
       credentials: true,
     })
@@ -33,6 +52,23 @@ export function createApp() {
 
   app.use(express.json({ limit: '256kb' }));
   app.use(sanitizeMiddleware);
+
+  const windowMs = options.rateLimit?.windowMs ?? 15 * 60 * 1000;
+  const apiLimiter = createRateLimiter({
+    windowMs,
+    limit: options.rateLimit?.apiMax ?? 300,
+    errorMessage: 'Too many API requests from this IP. Please slow down and try again shortly.',
+  });
+  const loginLimiter = createRateLimiter({
+    windowMs,
+    limit: options.rateLimit?.loginMax ?? 15,
+    errorMessage: 'Too many sign-in attempts. Please wait 15 minutes and try again.',
+  });
+  const registerLimiter = createRateLimiter({
+    windowMs,
+    limit: options.rateLimit?.registerMax ?? 25,
+    errorMessage: 'Too many account creation attempts from this IP. Please try again later.',
+  });
 
   const healthPaths = ['/health', '/api/health'];
 
@@ -47,6 +83,10 @@ export function createApp() {
       uptimeSeconds: Math.floor(process.uptime()),
     });
   });
+
+  app.use('/api', apiLimiter);
+  app.use('/api/auth/login', loginLimiter);
+  app.use('/api/auth/register', registerLimiter);
 
   app.use('/api/auth', authRoutes);
   app.use('/api/goals', goalRoutes);

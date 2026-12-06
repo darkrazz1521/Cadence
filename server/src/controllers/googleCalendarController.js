@@ -1,12 +1,41 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import { User } from '../models/User.js';
 import { combineDateKeyAndHHMMToDate } from '../utils/recurrence.js';
+import {
+  getInclusiveDateSpanDays,
+  isValidDateKey,
+  parseTimezoneOffsetMinutes,
+} from '../utils/validation.js';
 
-const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const GOOGLE_USERINFO_ENDPOINT = 'https://www.googleapis.com/oauth2/v2/userinfo';
 const GOOGLE_EVENTS_ENDPOINT = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+const MAX_GOOGLE_EVENTS_DAYS = 31;
+
+// Single-use OAuth state JTI store to block callback state replay within the 10m window
+const consumedOAuthStateJtis = new Map();
+
+function consumeOAuthStateJti(jti, expSeconds) {
+  const now = Date.now();
+  for (const [key, expMs] of consumedOAuthStateJtis.entries()) {
+    if (expMs <= now) {
+      consumedOAuthStateJtis.delete(key);
+    }
+  }
+  if (!jti || consumedOAuthStateJtis.has(jti)) {
+    return false;
+  }
+  const expiryMs = expSeconds ? expSeconds * 1000 : now + 10 * 60 * 1000;
+  consumedOAuthStateJtis.set(jti, expiryMs);
+  return true;
+}
+
+export function clearConsumedOAuthStateJtis() {
+  consumedOAuthStateJtis.clear();
+}
 
 export function isGoogleConfigured() {
   return Boolean(
@@ -75,9 +104,13 @@ export async function getGoogleAuthUrl(req, res, next) {
     }
 
     const state = jwt.sign(
-      { sub: req.user._id.toString(), purpose: 'google_calendar_oauth' },
+      {
+        sub: req.user._id.toString(),
+        purpose: 'google_calendar_oauth',
+        jti: crypto.randomUUID(),
+      },
       secret,
-      { expiresIn: '10m' }
+      { expiresIn: '10m', algorithm: 'HS256' }
     );
 
     const params = new URLSearchParams({
@@ -113,8 +146,17 @@ export async function googleAuthCallback(req, res) {
     }
 
     const secret = process.env.JWT_SECRET;
-    const decoded = jwt.verify(state, secret);
-    if (!decoded || decoded.purpose !== 'google_calendar_oauth' || !decoded.sub) {
+    if (!secret) {
+      return res.redirect(`${clientUrl}/?gcal=error`);
+    }
+    const decoded = jwt.verify(state, secret, { algorithms: ['HS256'] });
+    if (
+      !decoded ||
+      decoded.purpose !== 'google_calendar_oauth' ||
+      typeof decoded.sub !== 'string' ||
+      !mongoose.isValidObjectId(decoded.sub) ||
+      !consumeOAuthStateJti(decoded.jti, decoded.exp)
+    ) {
       return res.redirect(`${clientUrl}/?gcal=error`);
     }
 
@@ -271,11 +313,20 @@ export async function getGoogleEvents(req, res, next) {
     const endKey =
       typeof req.query.endDate === 'string' ? req.query.endDate.trim() : startKey;
 
-    if (!DATE_KEY_REGEX.test(startKey) || !DATE_KEY_REGEX.test(endKey) || endKey < startKey) {
+    if (!isValidDateKey(startKey) || !isValidDateKey(endKey) || endKey < startKey) {
       return res.status(400).json({ error: 'Invalid date range for Google Calendar events.' });
     }
+    if (getInclusiveDateSpanDays(startKey, endKey) > MAX_GOOGLE_EVENTS_DAYS) {
+      return res
+        .status(400)
+        .json({ error: `Google Calendar date range cannot exceed ${MAX_GOOGLE_EVENTS_DAYS} days.` });
+    }
 
-    const tzOffset = Number.isFinite(Number(req.query.tzOffset)) ? Number(req.query.tzOffset) : 0;
+    const tzResult = parseTimezoneOffsetMinutes(req.query.tzOffset, 0);
+    if (tzResult.error) {
+      return res.status(400).json({ error: tzResult.error });
+    }
+    const tzOffset = tzResult.value;
     const minDate = combineDateKeyAndHHMMToDate(startKey, '00:00', tzOffset);
     const maxBase = combineDateKeyAndHHMMToDate(endKey, '23:59', tzOffset);
     const maxDate = new Date(maxBase.getTime() + 59999);
@@ -302,6 +353,9 @@ export async function getGoogleEvents(req, res, next) {
     });
 
     if (apiRes.status === 401) {
+      user.googleCalendar.connected = false;
+      user.googleCalendar.accessToken = null;
+      await user.save();
       return res.status(200).json({
         configured: true,
         connected: false,

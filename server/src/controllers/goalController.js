@@ -1,4 +1,5 @@
 import { User } from '../models/User.js';
+import { isForbiddenObjectKey } from '../utils/validation.js';
 
 function normalizeGoalsObject(rawGoals) {
   if (!rawGoals) return {};
@@ -7,9 +8,15 @@ function normalizeGoalsObject(rawGoals) {
   const result = {};
   for (const [key, val] of entries) {
     const cleanKey = typeof key === 'string' ? key.trim().slice(0, 40) : '';
+    if (!cleanKey || isForbiddenObjectKey(cleanKey)) continue;
     const num = Number(val);
-    if (cleanKey && Number.isFinite(num) && num > 0) {
-      result[cleanKey] = Math.round(num * 10) / 10;
+    if (Number.isFinite(num) && num > 0) {
+      Object.defineProperty(result, cleanKey, {
+        value: Math.round(num * 10) / 10,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
   }
   return result;
@@ -44,7 +51,13 @@ export async function updateGoals(req, res, next) {
     const sanitizedGoals = {};
     for (const [rawCategory, rawHours] of entries) {
       const category = typeof rawCategory === 'string' ? rawCategory.trim().slice(0, 40) : '';
-      if (!category || category.startsWith('$') || category.includes('.')) {
+      if (
+        !category ||
+        category.startsWith('$') ||
+        category.includes('.') ||
+        isForbiddenObjectKey(rawCategory) ||
+        isForbiddenObjectKey(category)
+      ) {
         return res.status(400).json({ error: 'Invalid category name in goals.' });
       }
       const hours = Number(rawHours);
@@ -54,7 +67,12 @@ export async function updateGoals(req, res, next) {
           .json({ error: `Weekly goal hours for "${category}" must be between 0 and 168.` });
       }
       if (hours > 0) {
-        sanitizedGoals[category] = Math.round(hours * 10) / 10;
+        Object.defineProperty(sanitizedGoals, category, {
+          value: Math.round(hours * 10) / 10,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
     }
 

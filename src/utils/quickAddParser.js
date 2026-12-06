@@ -41,7 +41,7 @@ export function parseQuickAddInput(rawText) {
     };
   }
 
-  let working = rawText;
+  let working = rawText.slice(0, 1000);
   let category = null;
   let durationMinutes = null;
   let startHHMM = null;
