@@ -789,16 +789,16 @@ export function HomePage() {
               )}
             </div>
           </div>
-
-          <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-rose-900/[0.08] pt-6 text-xs text-[#6E5361]">
-            <div className="flex items-center gap-2 font-medium text-[#2A1822]">
-              <Layers className="h-4 w-4 text-[#E11D48]" />
-              <span>Cadence</span>
-            </div>
-            <span>Intentional Time-Blocking, Focus Sanctuary &amp; Analytics</span>
-          </footer>
         </section>
       </main>
+
+      <footer className="relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-rose-900/[0.08] px-4 pb-12 pt-6 text-xs text-[#6E5361] sm:px-6">
+        <div className="flex items-center gap-2 font-medium text-[#2A1822]">
+          <Layers className="h-4 w-4 text-[#E11D48]" />
+          <span>Cadence</span>
+        </div>
+        <span>Intentional Time-Blocking, Focus Sanctuary &amp; Analytics</span>
+      </footer>
     </div>
   );
 }

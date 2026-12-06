@@ -23,6 +23,7 @@ import {
   Pause,
   Play,
   Search,
+  Settings,
   Volume2,
   VolumeX,
   WifiOff,
@@ -75,6 +76,7 @@ export function TopHeader({ timerState }) {
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const openAuthModal = useAuthStore((s) => s.openAuthModal);
+  const openAccountSettings = useAuthStore((s) => s.openAccountSettings);
   const setAppScreen = useAuthStore((s) => s.setAppScreen);
   const logout = useAuthStore((s) => s.logout);
 
@@ -307,15 +309,22 @@ export function TopHeader({ timerState }) {
 
           {/* Auth / Cloud Sync Account Controls */}
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-[#FFF2F6] py-1 pl-2.5 pr-1 shadow-[0_1px_2px_rgba(225,29,72,0.06)]">
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-[#2A1822]">
+            <div className="flex items-center gap-1 rounded-full border border-rose-200/80 bg-[#FFF2F6] p-1 shadow-[0_1px_2px_rgba(225,29,72,0.06)]">
+              <button
+                type="button"
+                onClick={() => openAccountSettings('profile')}
+                aria-label="Open account settings"
+                title="Account & Backup Settings"
+                className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold text-[#2A1822] transition hover:bg-white hover:text-[#E11D48]"
+              >
                 {isLoadingTasks || isSyncing ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-[#E11D48]" />
                 ) : (
                   <Cloud className="h-3.5 w-3.5 text-[#E11D48]" />
                 )}
                 <span className="max-w-[100px] truncate">{user.name}</span>
-              </span>
+                <Settings className="h-3 w-3 text-[#9D7688]" />
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -506,10 +515,17 @@ export function TopHeader({ timerState }) {
               </span>
             )
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-900/[0.09] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6E5361]">
-              <HardDrive className="h-3 w-3 text-[#9D7688]" />
+            <button
+              type="button"
+              onClick={() => openAccountSettings('data')}
+              aria-label="Open local backup and restore settings"
+              title="Guest Mode (Local Storage) — Click to Export or Restore JSON Backups"
+              className="inline-flex items-center gap-1.5 rounded-full border border-rose-900/[0.09] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6E5361] transition hover:border-rose-300 hover:bg-[#FFF2F6] hover:text-[#2A1822]"
+            >
+              <HardDrive className="h-3 w-3 text-[#E11D48]" />
               <span>Guest (Local)</span>
-            </span>
+              <Settings className="h-2.5 w-2.5 text-[#9D7688]" />
+            </button>
           )}
         </div>
       </div>

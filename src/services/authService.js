@@ -75,4 +75,29 @@ export const authService = {
     writeStoredUser(data.user);
     return data.user;
   },
+
+  async changePassword({ currentPassword, newPassword }) {
+    const data = await apiRequest('/api/auth/password', {
+      method: 'PATCH',
+      body: { currentPassword, newPassword },
+      skipUnauthorizedHandler: true,
+    });
+    if (data.token) {
+      setStoredToken(data.token);
+    }
+    if (data.user) {
+      writeStoredUser(data.user);
+    }
+    return data;
+  },
+
+  async deleteAccount({ password }) {
+    const data = await apiRequest('/api/auth/account', {
+      method: 'DELETE',
+      body: { password },
+      skipUnauthorizedHandler: true,
+    });
+    this.clearSession();
+    return data;
+  },
 };

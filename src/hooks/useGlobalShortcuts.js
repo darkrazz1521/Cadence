@@ -30,8 +30,10 @@ export function useGlobalShortcuts({
   const setActiveView = useTaskStore((s) => s.setActiveView);
 
   const authModalOpen = useAuthStore((s) => s.authModalOpen);
+  const accountSettingsOpen = useAuthStore((s) => s.accountSettingsOpen);
   const appScreen = useAuthStore((s) => s.appScreen);
   const closeAuthModal = useAuthStore((s) => s.closeAuthModal);
+  const closeAccountSettings = useAuthStore((s) => s.closeAccountSettings);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -80,6 +82,11 @@ export function useGlobalShortcuts({
           setTemplatesOpen(false);
           return;
         }
+        if (accountSettingsOpen) {
+          e.preventDefault();
+          closeAccountSettings();
+          return;
+        }
         if (authModalOpen) {
           e.preventDefault();
           closeAuthModal();
@@ -102,7 +109,8 @@ export function useGlobalShortcuts({
         isShutdownOpen ||
         Boolean(editingTask) ||
         isTemplatesOpen ||
-        authModalOpen
+        authModalOpen ||
+        accountSettingsOpen
       ) {
         return;
       }
@@ -143,6 +151,8 @@ export function useGlobalShortcuts({
     appScreen,
     authModalOpen,
     closeAuthModal,
+    accountSettingsOpen,
+    closeAccountSettings,
     editingTask,
     onCloseEditingTask,
     onFocusComposer,

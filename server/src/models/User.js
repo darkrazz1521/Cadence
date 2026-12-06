@@ -22,6 +22,10 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false,
     },
+    passwordChangedAt: {
+      type: Date,
+      default: null,
+    },
     weeklyCategoryGoals: {
       type: Map,
       of: Number,
@@ -52,6 +56,7 @@ const userSchema = new mongoose.Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;
+        delete ret.passwordChangedAt;
         return ret;
       },
     },

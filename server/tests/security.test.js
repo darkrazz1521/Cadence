@@ -13,7 +13,11 @@ import { RoutineTemplate } from '../src/models/RoutineTemplate.js';
 import { Task } from '../src/models/Task.js';
 import { User } from '../src/models/User.js';
 import { buildTaskAnalytics } from '../src/utils/analytics.js';
-import { escapeCsvCell } from '../../src/utils/backupExportUtils.js';
+import {
+  buildTaskBackupSignature,
+  escapeCsvCell,
+  parseAndValidateJsonBackup,
+} from '../../src/utils/backupExportUtils.js';
 import { buildDailyIcsContent, escapeIcsText } from '../../src/utils/calendarExportUtils.js';
 
 let mongoServer;
@@ -588,4 +592,204 @@ test('Security Exports: neutralizes CSV formula injection and .ics CRLF/control-
   assert.equal(eventCount, 1);
   assert.equal(content.includes('SUMMARY:Task\\nINJECTED:LINE'), true);
   assert.equal(content.includes('\x00'), false);
+});
+
+test('Account Lifecycle: PATCH /api/auth/password verifies current password, enforces bounds, invalidates old tokens, issues fresh token', async () => {
+  const { token: oldToken } = await createUserAndLogin(
+    'pwchange@example.com',
+    'PW Changer',
+    'InitialPass123!'
+  );
+
+  // Wrong current password rejected (401)
+  const wrongCur = await api('/api/auth/password', {
+    method: 'PATCH',
+    token: oldToken,
+    body: { currentPassword: 'WrongPassword!', newPassword: 'NewStrongPass456!' },
+  });
+  assert.equal(wrongCur.status, 401);
+
+  // Weak new password rejected (400)
+  const weakNew = await api('/api/auth/password', {
+    method: 'PATCH',
+    token: oldToken,
+    body: { currentPassword: 'InitialPass123!', newPassword: 'short' },
+  });
+  assert.equal(weakNew.status, 400);
+
+  // Valid password change issues fresh token and invalidates old token
+  const updated = await api('/api/auth/password', {
+    method: 'PATCH',
+    token: oldToken,
+    body: { currentPassword: 'InitialPass123!', newPassword: 'NewStrongPass456!' },
+  });
+  assert.equal(updated.status, 200);
+  assert.ok(updated.data.token);
+  assert.notEqual(updated.data.token, oldToken);
+
+  const oldTokenMe = await api('/api/auth/me', { token: oldToken });
+  assert.equal(oldTokenMe.status, 401);
+
+  const freshTokenMe = await api('/api/auth/me', { token: updated.data.token });
+  assert.equal(freshTokenMe.status, 200);
+
+  // Pre-existing token with older iat is also rejected via passwordChangedAt timestamp
+  const olderPayload = jwt.sign(
+    {
+      sub: updated.data.user.id,
+      email: 'pwchange@example.com',
+      iat: Math.floor(Date.now() / 1000) - 60,
+    },
+    process.env.JWT_SECRET,
+    { algorithm: 'HS256', expiresIn: '1h' }
+  );
+  const olderTokenMe = await api('/api/auth/me', { token: olderPayload });
+  assert.equal(olderTokenMe.status, 401);
+
+  // Old password no longer logs in; new password logs in cleanly
+  const oldPassLogin = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'pwchange@example.com', password: 'InitialPass123!' },
+  });
+  assert.equal(oldPassLogin.status, 401);
+
+  const newPassLogin = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'pwchange@example.com', password: 'NewStrongPass456!' },
+  });
+  assert.equal(newPassLogin.status, 200);
+});
+
+test('Account Lifecycle: DELETE /api/auth/account verifies password, deletes user & owned data cleanly, leaves other users intact', async () => {
+  const { token: victimToken, user: victim } = await createUserAndLogin(
+    'delete-me@example.com',
+    'Delete Me',
+    'DeletePass123!'
+  );
+  const { token: bystanderToken, user: bystander } = await createUserAndLogin(
+    'keep-me@example.com',
+    'Keep Me',
+    'KeepPass123!'
+  );
+
+  // Seed data for both accounts
+  await api('/api/tasks', {
+    method: 'POST',
+    token: victimToken,
+    body: { title: 'Victim Task', dateKey: '2026-12-06' },
+  });
+  await api('/api/templates', {
+    method: 'POST',
+    token: victimToken,
+    body: { name: 'Victim Routine', tasks: [{ title: 'Step 1', durationMinutes: 30 }] },
+  });
+  await api('/api/reflections/2026-12-06', {
+    method: 'PUT',
+    token: victimToken,
+    body: { winOfDay: 'Victim win', completedCount: 1, plannedCount: 1, focusedSeconds: 1800 },
+  });
+
+  await api('/api/tasks', {
+    method: 'POST',
+    token: bystanderToken,
+    body: { title: 'Bystander Task', dateKey: '2026-12-06' },
+  });
+
+  // Wrong password fails 401 without removing data
+  const badDelete = await api('/api/auth/account', {
+    method: 'DELETE',
+    token: victimToken,
+    body: { password: 'WrongPassword!' },
+  });
+  assert.equal(badDelete.status, 401);
+
+  const victimTasksBefore = await Task.countDocuments({ userId: victim.id });
+  assert.equal(victimTasksBefore, 1);
+
+  // Confirm with valid password
+  const okDelete = await api('/api/auth/account', {
+    method: 'DELETE',
+    token: victimToken,
+    body: { password: 'DeletePass123!' },
+  });
+  assert.equal(okDelete.status, 200);
+
+  // Verify complete deletion of deleted user's documents
+  assert.equal(await User.findById(victim.id), null);
+  assert.equal(await Task.countDocuments({ userId: victim.id }), 0);
+  assert.equal(await RoutineTemplate.countDocuments({ userId: victim.id }), 0);
+  assert.equal(await DailyReflection.countDocuments({ userId: victim.id }), 0);
+
+  // Deleted user's token fails immediately
+  const deadMe = await api('/api/auth/me', { token: victimToken });
+  assert.equal(deadMe.status, 401);
+
+  // Bystander user & tasks are completely unaffected
+  assert.ok(await User.findById(bystander.id));
+  assert.equal(await Task.countDocuments({ userId: bystander.id }), 1);
+});
+
+test('Security Exports: parseAndValidateJsonBackup strips prototype keys, bounds numbers, skips invalid rows & detects duplicates', () => {
+  assert.throws(() => parseAndValidateJsonBackup(''), /empty/i);
+  assert.throws(() => parseAndValidateJsonBackup('{bad json'), /Invalid JSON/i);
+  assert.throws(() => parseAndValidateJsonBackup('[]'), /Cadence JSON object/i);
+  assert.throws(() => parseAndValidateJsonBackup('{"unknown":1}'), /Cadence backup format/i);
+
+  const hostileBackup = JSON.stringify({
+    app: 'Cadence',
+    tasks: [
+      {
+        title: 'Valid Deep Block',
+        category: 'constructor',
+        dateKey: '2026-12-06',
+        durationMinutes: 60,
+        actualTimeSpentSeconds: 999999999999,
+        priority: 'p1',
+        energy: 'deep',
+        status: 'completed',
+        subtasks: [{ title: 'Sub 1', isCompleted: true }, { title: '' }],
+      },
+      { title: '   ', durationMinutes: 30 },
+    ],
+    inboxTasks: [{ title: 'Inbox Capture', isInbox: false }],
+    templates: [
+      { name: 'Morning Routine', tasks: [{ title: 'Plan Day', durationMinutes: 20 }] },
+      { name: '', tasks: [] },
+    ],
+    categoryGoals: {
+      __proto__: 50,
+      'Deep Work': 12.34,
+      $bad: 10,
+      TooHigh: 500,
+    },
+    reflections: {
+      '2026-12-06': {
+        winOfDay: 'Shipped tests',
+        completedCount: 4,
+        plannedCount: 5,
+        focusedSeconds: 3600,
+      },
+      'bad-date': { winOfDay: 'Should skip' },
+    },
+  });
+
+  const restored = parseAndValidateJsonBackup(hostileBackup);
+  assert.equal(restored.tasks.length, 1);
+  assert.equal(restored.tasks[0].category, 'Deep Work');
+  assert.equal(restored.tasks[0].actualTimeSpentSeconds, 31622400);
+  assert.equal(restored.tasks[0].subtasks.length, 1);
+  assert.equal(restored.inboxTasks.length, 1);
+  assert.equal(restored.inboxTasks[0].isInbox, true);
+  assert.equal(restored.templates.length, 1);
+  assert.equal(restored.skippedInvalid, 2);
+  assert.deepEqual(restored.categoryGoals, { 'Deep Work': 12.3 });
+  assert.equal(Object.hasOwn(restored.reflections, '2026-12-06'), true);
+  assert.equal(Object.hasOwn(restored.reflections, 'bad-date'), false);
+
+  const sigA = buildTaskBackupSignature(restored.tasks[0]);
+  const sigB = buildTaskBackupSignature({
+    ...restored.tasks[0],
+    title: '  valid deep block ',
+  });
+  assert.equal(sigA, sigB);
 });

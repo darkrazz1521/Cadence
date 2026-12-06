@@ -36,7 +36,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiRequest(path, { method = 'GET', body, token } = {}) {
+export async function apiRequest(
+  path,
+  { method = 'GET', body, token, skipUnauthorizedHandler = false } = {}
+) {
   const authToken = token !== undefined ? token : getStoredToken();
   const headers = {
     'Content-Type': 'application/json',
@@ -60,7 +63,12 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    if (response.status === 401 && unauthorizedHandler && authToken) {
+    if (
+      !skipUnauthorizedHandler &&
+      response.status === 401 &&
+      unauthorizedHandler &&
+      authToken
+    ) {
       unauthorizedHandler(data.error || 'Session expired. Please sign in again.');
     }
     throw new ApiError(data.error || `Request failed (${response.status})`, response.status);

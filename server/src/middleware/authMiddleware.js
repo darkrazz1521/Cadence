@@ -61,6 +61,13 @@ export async function authMiddleware(req, res, next) {
     if (!user) {
       return res.status(401).json({ error: 'Account no longer exists or token is invalid.' });
     }
+    if (
+      user.passwordChangedAt &&
+      typeof decoded.iat === 'number' &&
+      decoded.iat * 1000 < user.passwordChangedAt.getTime()
+    ) {
+      return res.status(401).json({ error: 'Password was recently changed. Please sign in again.' });
+    }
 
     req.user = user;
     req.token = token;

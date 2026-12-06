@@ -17,8 +17,21 @@ export const useAuthStore = create((set, get) => ({
   appScreen: hasStoredSession ? 'app' : 'home', // 'home' | 'auth' | 'app'
   authModalOpen: false,
   authModalMode: 'login', // 'login' | 'register'
+  accountSettingsOpen: false,
+  accountSettingsTab: 'profile', // 'profile' | 'data' | 'danger'
 
   setAppScreen: (appScreen) => set({ appScreen, authError: null }),
+
+  openAccountSettings: (tab = null) =>
+    set((state) => ({
+      accountSettingsOpen: true,
+      accountSettingsTab: tab || (state.isAuthenticated ? 'profile' : 'data'),
+      authError: null,
+    })),
+
+  setAccountSettingsTab: (tab) => set({ accountSettingsTab: tab, authError: null }),
+
+  closeAccountSettings: () => set({ accountSettingsOpen: false, authError: null }),
 
   enterWorkspaceAsGuest: () =>
     set({ appScreen: 'app', authModalOpen: false, authError: null }),
@@ -146,8 +159,68 @@ export const useAuthStore = create((set, get) => ({
       token: null,
       isAuthenticated: false,
       appScreen: 'home',
+      accountSettingsOpen: false,
       authError: null,
     });
+  },
+
+  changePassword: async ({ currentPassword, newPassword }) => {
+    set({ isSubmitting: true, authError: null });
+    try {
+      const data = await authService.changePassword({ currentPassword, newPassword });
+      set({
+        user: data.user || get().user,
+        token: data.token || get().token,
+        isSubmitting: false,
+        authError: null,
+      });
+      return { ok: true, message: data.message || 'Password updated successfully.' };
+    } catch (err) {
+      if (
+        err?.status === 401 &&
+        /session|token|account no longer exists|recently changed/i.test(err.message || '')
+      ) {
+        get().handleSessionExpired(err.message);
+        set({ isSubmitting: false });
+        return { ok: false, error: err.message };
+      }
+      set({
+        isSubmitting: false,
+        authError: err.message || 'Failed to update password.',
+      });
+      return { ok: false, error: err.message || 'Failed to update password.' };
+    }
+  },
+
+  deleteAccount: async ({ password }) => {
+    set({ isSubmitting: true, authError: null });
+    try {
+      const data = await authService.deleteAccount({ password });
+      set({
+        user: null,
+        token: null,
+        isAuthenticated: false,
+        isSubmitting: false,
+        accountSettingsOpen: false,
+        appScreen: 'home',
+        authError: null,
+      });
+      return { ok: true, message: data.message };
+    } catch (err) {
+      if (
+        err?.status === 401 &&
+        /session|token|account no longer exists|recently changed/i.test(err.message || '')
+      ) {
+        get().handleSessionExpired(err.message);
+        set({ isSubmitting: false });
+        return { ok: false, error: err.message };
+      }
+      set({
+        isSubmitting: false,
+        authError: err.message || 'Failed to delete account.',
+      });
+      return { ok: false, error: err.message || 'Failed to delete account.' };
+    }
   },
 
   handleSessionExpired: (message) => {
@@ -156,6 +229,7 @@ export const useAuthStore = create((set, get) => ({
       user: null,
       token: null,
       isAuthenticated: false,
+      accountSettingsOpen: false,
       authError: message || 'Session expired. Please sign in again.',
       appScreen: 'auth',
       authModalOpen: true,

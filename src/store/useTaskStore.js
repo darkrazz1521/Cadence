@@ -11,7 +11,12 @@ import {
 } from '../utils/timeUtils';
 import { materializeGuestRecurringTasks } from '../utils/recurrenceUtils';
 import { computeMultiDayAnalytics } from '../utils/weeklyAnalyticsUtils';
-import { downloadCsvBackup, downloadJsonBackup } from '../utils/backupExportUtils';
+import {
+  buildTaskBackupSignature,
+  downloadCsvBackup,
+  downloadJsonBackup,
+  parseAndValidateJsonBackup,
+} from '../utils/backupExportUtils';
 import { useAuthStore } from './useAuthStore';
 
 function isOfflineNetworkFailure(err) {
@@ -534,6 +539,218 @@ export const useTaskStore = create((set, get) => ({
       reflections,
       categoryGoals: get().categoryGoals,
     });
+  },
+
+  restoreJsonBackup: async (rawText) => {
+    let parsed;
+    try {
+      parsed = parseAndValidateJsonBackup(rawText);
+    } catch (err) {
+      return { ok: false, error: err.message || 'Invalid backup JSON file.' };
+    }
+
+    const incomingAllTasks = [...parsed.tasks, ...parsed.inboxTasks];
+    const incomingReflEntries = Object.entries(parsed.reflections || {});
+    const incomingGoalEntries = Object.entries(parsed.categoryGoals || {});
+
+    const cloud = isCloudMode();
+    if (cloud && !get().isOnline) {
+      return {
+        ok: false,
+        error: 'You are offline. Reconnect to restore backups into Cloud Sync.',
+      };
+    }
+
+    let tasksImported = 0;
+    let templatesImported = 0;
+    let goalsImported = 0;
+    let reflectionsImported = 0;
+    let skippedDuplicates = 0;
+
+    if (!cloud) {
+      const existingAll = storageService.loadLocalTasks();
+      const seenIds = new Set(existingAll.map((t) => t.id).filter(Boolean));
+      const seenSigs = new Set(existingAll.map(buildTaskBackupSignature));
+
+      const toAddTasks = [];
+      for (const task of incomingAllTasks) {
+        const sig = buildTaskBackupSignature(task);
+        if ((task.id && seenIds.has(task.id)) || seenSigs.has(sig)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        const assignedId = task.id || generateId('task');
+        seenIds.add(assignedId);
+        seenSigs.add(sig);
+        toAddTasks.push({
+          ...task,
+          id: assignedId,
+          userId: DEFAULT_USER_ID,
+          recurrenceSourceId: null,
+          templateId: null,
+          templateItemId: null,
+        });
+      }
+
+      if (toAddTasks.length > 0) {
+        storageService.saveLocalTasks([...toAddTasks, ...existingAll]);
+        tasksImported = toAddTasks.length;
+      }
+
+      const existingTemplates = storageService.loadLocalTemplates();
+      const seenTplNames = new Set(
+        existingTemplates.map((t) => String(t.name || '').trim().toLowerCase())
+      );
+      const toAddTemplates = [];
+      for (const tpl of parsed.templates) {
+        const key = tpl.name.toLowerCase();
+        if (seenTplNames.has(key)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        seenTplNames.add(key);
+        toAddTemplates.push({
+          id: generateId('tpl'),
+          userId: DEFAULT_USER_ID,
+          name: tpl.name,
+          description: tpl.description,
+          tasks: tpl.tasks.map((item) => ({
+            templateItemId: generateId('tpl_item'),
+            ...item,
+          })),
+        });
+      }
+      if (toAddTemplates.length > 0) {
+        storageService.saveLocalTemplates([...toAddTemplates, ...existingTemplates]);
+        templatesImported = toAddTemplates.length;
+      }
+
+      if (incomingGoalEntries.length > 0) {
+        const mergedGoals = { ...storageService.loadLocalGoals(), ...parsed.categoryGoals };
+        const boundedGoals = Object.fromEntries(Object.entries(mergedGoals).slice(0, 25));
+        storageService.saveLocalGoals(boundedGoals);
+        set({ categoryGoals: boundedGoals });
+        goalsImported = incomingGoalEntries.length;
+      }
+
+      if (incomingReflEntries.length > 0) {
+        for (const [dateKey, refl] of incomingReflEntries) {
+          storageService.saveLocalReflection(dateKey, refl);
+          reflectionsImported += 1;
+        }
+        set({ reflectionsByDate: storageService.loadLocalReflections() });
+      }
+
+      await get().loadTasksForDate();
+      await get().loadWeeklyAnalytics();
+
+      return {
+        ok: true,
+        summary: {
+          tasksImported,
+          templatesImported,
+          goalsImported,
+          reflectionsImported,
+          skippedDuplicates,
+          skippedInvalid: parsed.skippedInvalid,
+        },
+      };
+    }
+
+    set({ isSyncing: true, syncError: null });
+    try {
+      const [existingAll, existingTemplates, existingGoals] = await Promise.all([
+        storageService.fetchAllCloudTasksForBackup(),
+        storageService.fetchCloudTemplates(),
+        storageService.fetchCloudGoals().catch(() => get().categoryGoals || {}),
+      ]);
+
+      const seenSigs = new Set(existingAll.map(buildTaskBackupSignature));
+      const newCloudPayloads = [];
+      for (const task of incomingAllTasks) {
+        const sig = buildTaskBackupSignature(task);
+        if (seenSigs.has(sig)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        seenSigs.add(sig);
+        newCloudPayloads.push({
+          title: task.title,
+          description: task.description,
+          category: task.category,
+          priority: task.priority,
+          energy: task.energy,
+          status: task.status,
+          scheduledStart: task.scheduledStart,
+          scheduledEnd: task.scheduledEnd,
+          durationMinutes: task.durationMinutes,
+          actualTimeSpentSeconds: task.actualTimeSpentSeconds,
+          isInbox: task.isInbox,
+          dateKey: task.dateKey,
+          recurrence: task.recurrence,
+          subtasks: task.subtasks,
+        });
+      }
+
+      for (let i = 0; i < newCloudPayloads.length; i += 100) {
+        const chunk = newCloudPayloads.slice(i, i + 100);
+        const inserted = await storageService.bulkImportCloudTasks(chunk);
+        tasksImported += inserted.length;
+      }
+
+      const seenTplNames = new Set(
+        existingTemplates.map((t) => String(t.name || '').trim().toLowerCase())
+      );
+      for (const tpl of parsed.templates) {
+        const key = tpl.name.toLowerCase();
+        if (seenTplNames.has(key)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        seenTplNames.add(key);
+        await storageService.createCloudTemplate({
+          name: tpl.name,
+          description: tpl.description,
+          tasks: tpl.tasks,
+        });
+        templatesImported += 1;
+      }
+
+      if (incomingGoalEntries.length > 0) {
+        const mergedGoals = { ...existingGoals, ...parsed.categoryGoals };
+        const boundedGoals = Object.fromEntries(Object.entries(mergedGoals).slice(0, 25));
+        const savedGoals = await storageService.updateCloudGoals(boundedGoals);
+        set({ categoryGoals: savedGoals });
+        goalsImported = incomingGoalEntries.length;
+      }
+
+      for (const [dateKey, refl] of incomingReflEntries.slice(0, 60)) {
+        await storageService.upsertCloudReflection(dateKey, refl);
+        reflectionsImported += 1;
+      }
+
+      set({ isSyncing: false });
+      await get().loadTasksForDate();
+      await get().loadWeeklyAnalytics();
+
+      return {
+        ok: true,
+        summary: {
+          tasksImported,
+          templatesImported,
+          goalsImported,
+          reflectionsImported,
+          skippedDuplicates,
+          skippedInvalid: parsed.skippedInvalid,
+        },
+      };
+    } catch (err) {
+      set({
+        isSyncing: false,
+        syncError: err.message || 'Failed to restore backup to Cloud Sync.',
+      });
+      return { ok: false, error: err.message || 'Failed to restore backup.' };
+    }
   },
 
   loadWeeklyAnalytics: async (days = 90) => {

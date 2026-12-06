@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react';
 import { DayEndSummary } from './components/analytics/DayEndSummary';
 import { ShutdownRitualModal } from './components/analytics/ShutdownRitualModal';
+import { AccountSettingsModal } from './components/auth/AccountSettingsModal';
 import { AuthPage } from './components/auth/AuthPage';
 import { CommandPaletteModal } from './components/common/CommandPaletteModal';
 import { FocusModeOverlay } from './components/focus/FocusModeOverlay';
@@ -43,6 +44,7 @@ export function App() {
   const flushOfflineQueue = useTaskStore((s) => s.flushOfflineQueue);
 
   const appScreen = useAuthStore((s) => s.appScreen);
+  const accountSettingsOpen = useAuthStore((s) => s.accountSettingsOpen);
   const initSession = useAuthStore((s) => s.initSession);
 
   useEffect(() => {
@@ -266,6 +268,11 @@ export function App() {
             {timerState.activeSession?.isOverlayOpen && timerState.activeTask && (
               <FocusModeOverlay timerState={timerState} />
             )}
+          </AnimatePresence>
+
+          {/* Account Settings & Data Portability Modal */}
+          <AnimatePresence>
+            {accountSettingsOpen && <AccountSettingsModal />}
           </AnimatePresence>
         </motion.div>
       )}

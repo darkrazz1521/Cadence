@@ -69,6 +69,11 @@ export function createApp(options = {}) {
     limit: options.rateLimit?.registerMax ?? 25,
     errorMessage: 'Too many account creation attempts from this IP. Please try again later.',
   });
+  const credentialLimiter = createRateLimiter({
+    windowMs,
+    limit: options.rateLimit?.loginMax ?? 15,
+    errorMessage: 'Too many credential verification attempts. Please wait 15 minutes and try again.',
+  });
 
   const healthPaths = ['/health', '/api/health'];
 
@@ -87,6 +92,8 @@ export function createApp(options = {}) {
   app.use('/api', apiLimiter);
   app.use('/api/auth/login', loginLimiter);
   app.use('/api/auth/register', registerLimiter);
+  app.use('/api/auth/password', credentialLimiter);
+  app.use('/api/auth/account', credentialLimiter);
 
   app.use('/api/auth', authRoutes);
   app.use('/api/goals', goalRoutes);
