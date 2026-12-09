@@ -30,6 +30,8 @@
 
 @layer base {
   html {
+    overflow-x: clip;
+    max-width: 100%;
     font-family: var(--font-sans);
     color: var(--cadence-ink);
     background-color: var(--cadence-canvas);
@@ -40,7 +42,8 @@
   }
 
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
+    max-width: 100%;
     min-height: 100dvh;
     color: var(--cadence-ink);
     background-color: var(--cadence-canvas);
@@ -182,10 +185,25 @@
   animation: cadenceEqualizer 0.85s ease-in-out infinite;
 }
 
+@keyframes cadenceFlowOrbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.cadence-flow-orbit {
+  transform-origin: 120px 120px;
+  animation: cadenceFlowOrbit 6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cadence-aurora-slow,
   .cadence-aurora-slow-alt,
   .cadence-eq-bar,
+  .cadence-flow-orbit,
   .cadence-progress-shimmer::after {
     animation: none !important;
   }

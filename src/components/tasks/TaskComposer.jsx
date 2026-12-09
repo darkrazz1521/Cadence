@@ -9,6 +9,7 @@ import {
   Repeat,
   Sparkles,
   Tag,
+  Timer,
   X,
 } from 'lucide-react';
 import {
@@ -47,7 +48,7 @@ export function TaskComposer({ inputRef }) {
   const [priority, setPriority] = useState('p2');
   const [energy, setEnergy] = useState('deep');
   const [recurrence, setRecurrence] = useState('none');
-  const [scheduleMode, setScheduleMode] = useState('window'); // 'window' | 'duration'
+  const [scheduleMode, setScheduleMode] = useState('window'); // 'window' | 'duration' | 'stopwatch'
   const [durationMinutes, setDurationMinutes] = useState(
     () => prefilledSlot?.durationMinutes || 45
   );
@@ -111,7 +112,10 @@ export function TaskComposer({ inputRef }) {
 
   const handleSelectDurationPreset = (mins) => {
     setDurationMinutes(mins);
-    if (scheduleMode === 'window') {
+    if (scheduleMode === 'window' || scheduleMode === 'stopwatch') {
+      if (scheduleMode === 'stopwatch') {
+        setScheduleMode('window');
+      }
       const startMins = hhmmToMinutes(startHHMM);
       if (startMins !== null) {
         const nextEnd = Math.min(1439, startMins + mins);
@@ -161,7 +165,21 @@ export function TaskComposer({ inputRef }) {
     }
     const cleanTitle = (parsedQuickAdd.hasTokens ? parsedQuickAdd.cleanTitle : title).trim();
     if (!cleanTitle) return;
-    if (scheduleMode === 'window' && !parsedQuickAdd.startHHMM && !timeValidation.valid) return;
+
+    const resolvedTimerMode =
+      parsedQuickAdd.timerMode === 'stopwatch' ||
+      (scheduleMode === 'stopwatch' && !parsedQuickAdd.startHHMM && !parsedQuickAdd.durationMinutes)
+        ? 'stopwatch'
+        : 'countdown';
+
+    if (
+      resolvedTimerMode === 'countdown' &&
+      scheduleMode === 'window' &&
+      !parsedQuickAdd.startHHMM &&
+      !timeValidation.valid
+    ) {
+      return;
+    }
 
     const finalSubtasks = subtaskInput.trim()
       ? [...draftSubtasks, subtaskInput.trim()]
@@ -171,27 +189,41 @@ export function TaskComposer({ inputRef }) {
     const resolvedPriority = parsedQuickAdd.priority || priority;
     const resolvedEnergy = parsedQuickAdd.energy || energy;
     let resolvedDuration =
-      parsedQuickAdd.durationMinutes ||
-      (scheduleMode === 'window' && timeValidation.durationMinutes
-        ? timeValidation.durationMinutes
-        : durationMinutes);
+      resolvedTimerMode === 'stopwatch'
+        ? 0
+        : parsedQuickAdd.durationMinutes ||
+          (scheduleMode === 'window' && timeValidation.durationMinutes
+            ? timeValidation.durationMinutes
+            : durationMinutes);
 
-    let resolvedStartIso = scheduleMode === 'window' ? candidateStartIso : null;
-    let resolvedEndIso = scheduleMode === 'window' ? candidateEndIso : null;
+    let resolvedStartIso =
+      resolvedTimerMode === 'stopwatch'
+        ? null
+        : scheduleMode === 'window'
+        ? candidateStartIso
+        : null;
+    let resolvedEndIso =
+      resolvedTimerMode === 'stopwatch'
+        ? null
+        : scheduleMode === 'window'
+        ? candidateEndIso
+        : null;
 
-    if (parsedQuickAdd.startHHMM) {
-      const startMins = hhmmToMinutes(parsedQuickAdd.startHHMM);
-      const endMins = Math.min(23 * 60 + 59, startMins + resolvedDuration);
-      resolvedDuration = Math.max(1, endMins - startMins);
-      resolvedStartIso = combineDateAndTimeToIso(selectedDate, parsedQuickAdd.startHHMM);
-      resolvedEndIso = combineDateAndTimeToIso(selectedDate, minutesToHHMM(endMins));
-    } else if (parsedQuickAdd.durationMinutes && scheduleMode === 'window') {
-      const startMins = hhmmToMinutes(startHHMM);
-      if (startMins !== null) {
+    if (resolvedTimerMode !== 'stopwatch') {
+      if (parsedQuickAdd.startHHMM) {
+        const startMins = hhmmToMinutes(parsedQuickAdd.startHHMM);
         const endMins = Math.min(23 * 60 + 59, startMins + resolvedDuration);
         resolvedDuration = Math.max(1, endMins - startMins);
-        resolvedStartIso = combineDateAndTimeToIso(selectedDate, startHHMM);
+        resolvedStartIso = combineDateAndTimeToIso(selectedDate, parsedQuickAdd.startHHMM);
         resolvedEndIso = combineDateAndTimeToIso(selectedDate, minutesToHHMM(endMins));
+      } else if (parsedQuickAdd.durationMinutes && scheduleMode === 'window') {
+        const startMins = hhmmToMinutes(startHHMM);
+        if (startMins !== null) {
+          const endMins = Math.min(23 * 60 + 59, startMins + resolvedDuration);
+          resolvedDuration = Math.max(1, endMins - startMins);
+          resolvedStartIso = combineDateAndTimeToIso(selectedDate, startHHMM);
+          resolvedEndIso = combineDateAndTimeToIso(selectedDate, minutesToHHMM(endMins));
+        }
       }
     }
 
@@ -205,6 +237,7 @@ export function TaskComposer({ inputRef }) {
       scheduledStart: resolvedStartIso,
       scheduledEnd: resolvedEndIso,
       durationMinutes: resolvedDuration,
+      timerMode: resolvedTimerMode,
       recurrence,
       subtasks: finalSubtasks,
     });
@@ -215,6 +248,7 @@ export function TaskComposer({ inputRef }) {
     setPriority('p2');
     setEnergy('deep');
     setRecurrence('none');
+    setScheduleMode('window');
     setDraftSubtasks([]);
     setSubtaskInput('');
     setTimeEditedManually(false);
@@ -251,7 +285,7 @@ export function TaskComposer({ inputRef }) {
           </div>
 
           <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-            {/* Compact duration badge when collapsed */}
+            {/* Compact duration & Flow stopwatch pills when collapsed */}
             {!isExpanded && (
               <div className="hidden items-center gap-0.5 rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6] p-0.5 md:flex">
                 {[30, 45, 60].map((mins) => (
@@ -260,7 +294,7 @@ export function TaskComposer({ inputRef }) {
                     type="button"
                     onClick={() => handleSelectDurationPreset(mins)}
                     className={`rounded-lg px-2 py-1 font-[family-name:var(--font-mono)] text-[11px] font-semibold transition ${
-                      durationMinutes === mins
+                      scheduleMode !== 'stopwatch' && durationMinutes === mins
                         ? 'bg-white text-[#E11D48] shadow-2xs ring-1 ring-rose-900/[0.06]'
                         : 'text-[#6E5361] hover:text-[#2A1822]'
                     }`}
@@ -268,6 +302,19 @@ export function TaskComposer({ inputRef }) {
                     {mins}m
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setScheduleMode('stopwatch')}
+                  title="Open-ended Flow stopwatch (no fixed duration)"
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                    scheduleMode === 'stopwatch'
+                      ? 'bg-white text-[#E11D48] shadow-2xs ring-1 ring-rose-900/[0.06]'
+                      : 'text-[#6E5361] hover:text-[#2A1822]'
+                  }`}
+                >
+                  <Timer className="h-3 w-3" />
+                  <span>Open</span>
+                </button>
               </div>
             )}
 
@@ -292,7 +339,10 @@ export function TaskComposer({ inputRef }) {
               onClick={handleSubmit}
               disabled={
                 !title.trim() ||
-                (scheduleMode === 'window' && !parsedQuickAdd.startHHMM && !timeValidation.valid)
+                (scheduleMode === 'window' &&
+                  parsedQuickAdd.timerMode !== 'stopwatch' &&
+                  !parsedQuickAdd.startHHMM &&
+                  !timeValidation.valid)
               }
               className="flex items-center gap-1.5 rounded-xl bg-[#2A1822] px-4 py-2 text-xs font-semibold text-white shadow-[0_2px_8px_rgba(225,29,72,0.22),inset_0_1px_0_rgba(255,255,255,0.16)] transition hover:bg-[#E11D48] disabled:cursor-not-allowed disabled:bg-rose-100 disabled:text-rose-300 disabled:shadow-none sm:text-sm"
             >
@@ -330,7 +380,17 @@ export function TaskComposer({ inputRef }) {
                   )}
                 </motion.span>
               )}
-              {parsedQuickAdd.durationMinutes && (
+              {parsedQuickAdd.timerMode === 'stopwatch' && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-0.5 font-[family-name:var(--font-mono)] font-semibold text-[#E11D48] shadow-2xs"
+                >
+                  <Timer className="h-2.5 w-2.5" />
+                  Flow · Open
+                </motion.span>
+              )}
+              {parsedQuickAdd.durationMinutes && parsedQuickAdd.timerMode !== 'stopwatch' && (
                 <motion.span
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
@@ -418,7 +478,7 @@ export function TaskComposer({ inputRef }) {
                 {/* Time-Blocking Controls (FR-06, FR-07, FR-08) */}
                 <div className="rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/65 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="inline-flex rounded-lg border border-rose-900/[0.08] bg-white p-0.5">
+                    <div className="inline-flex flex-wrap rounded-lg border border-rose-900/[0.08] bg-white p-0.5">
                       <button
                         type="button"
                         onClick={() => setScheduleMode('window')}
@@ -439,7 +499,19 @@ export function TaskComposer({ inputRef }) {
                             : 'text-[#6E5361] hover:text-[#2A1822]'
                         }`}
                       >
-                        Fixed Duration Only
+                        Fixed Duration
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setScheduleMode('stopwatch')}
+                        className={`inline-flex items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold transition ${
+                          scheduleMode === 'stopwatch'
+                            ? 'bg-[#E11D48] text-white shadow-2xs'
+                            : 'text-[#6E5361] hover:text-[#2A1822]'
+                        }`}
+                      >
+                        <Timer className="h-3.5 w-3.5" />
+                        <span>Open (Stopwatch)</span>
                       </button>
                     </div>
 
@@ -452,7 +524,7 @@ export function TaskComposer({ inputRef }) {
                           type="button"
                           onClick={() => handleSelectDurationPreset(mins)}
                           className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                            durationMinutes === mins
+                            scheduleMode !== 'stopwatch' && durationMinutes === mins
                               ? 'border-rose-300 bg-rose-50 text-[#BE185D]'
                               : 'border-rose-900/[0.08] bg-white text-[#6E5361] hover:border-rose-300'
                           }`}
@@ -463,7 +535,15 @@ export function TaskComposer({ inputRef }) {
                     </div>
                   </div>
 
-                  {scheduleMode === 'window' ? (
+                  {scheduleMode === 'stopwatch' ? (
+                    <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-lg border border-rose-200/75 bg-white/85 px-3 py-2 text-xs text-[#6E5361]">
+                      <Timer className="h-4 w-4 shrink-0 text-[#E11D48]" />
+                      <span>
+                        <strong className="font-semibold text-[#2A1822]">Open-ended Flow mode:</strong>{' '}
+                        count up freely without predicting end time. You can optionally log the actual clock window to your Hourly Timeline when finished.
+                      </span>
+                    </div>
+                  ) : scheduleMode === 'window' ? (
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       <label className="flex items-center gap-2 text-xs font-medium text-[#6E5361]">
                         <span>Start</span>

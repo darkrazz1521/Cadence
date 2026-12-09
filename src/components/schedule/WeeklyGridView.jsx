@@ -305,7 +305,12 @@ export function WeeklyGridView({ onEditTask, onScheduleAtSlot }) {
                                   ? formatTimeDisplay(task.scheduledStart, use12Hour)
                                   : 'Flexible'}
                               </span>
-                              <span>· {formatDuration(task.durationMinutes)}</span>
+                              <span>
+                                ·{' '}
+                                {task.timerMode === 'stopwatch'
+                                  ? 'Flow'
+                                  : formatDuration(task.durationMinutes)}
+                              </span>
                             </div>
                           </button>
 

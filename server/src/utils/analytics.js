@@ -73,8 +73,10 @@ export function buildTaskAnalytics(tasks, { days = 90, todayKey }) {
   for (const task of tasks) {
     if (!task || task.isInbox || !task.dateKey) continue;
     const key = task.dateKey;
+    const isStopwatch = task.timerMode === 'stopwatch';
     const rawPlanned = Number(task.durationMinutes);
-    const plannedMins = Number.isFinite(rawPlanned) && rawPlanned > 0 ? rawPlanned : 0;
+    const plannedMins =
+      !isStopwatch && Number.isFinite(rawPlanned) && rawPlanned > 0 ? rawPlanned : 0;
     const rawActual = Number(task.actualTimeSpentSeconds);
     const actualSecs = Number.isFinite(rawActual) && rawActual > 0 ? rawActual : 0;
     const category = isSafeCategoryKey(task.category)
@@ -99,7 +101,7 @@ export function buildTaskAnalytics(tasks, { days = 90, todayKey }) {
       weeklyCategorySeconds[category] = prev + actualSecs;
     }
 
-    if (bucket && actualSecs > 0 && plannedMins > 0) {
+    if (!isStopwatch && bucket && actualSecs > 0 && plannedMins > 0) {
       const current = categoryStats.get(category) || {
         category,
         sampleCount: 0,

@@ -446,7 +446,9 @@ export function DayEndSummary({ onEditTask }) {
                           {formatActualSeconds(task.actualTimeSpentSeconds)}
                         </div>
                         <div className="text-[11px] text-[#9D7688]">
-                          of {formatDuration(task.durationMinutes)}
+                          {task.timerMode === 'stopwatch'
+                            ? 'Flow · Open'
+                            : `of ${formatDuration(task.durationMinutes)}`}
                         </div>
                       </div>
 

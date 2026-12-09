@@ -13,6 +13,7 @@ const CATEGORY_TAG_MAP = {
   life: 'Personal',
 };
 
+const STOPWATCH_WORD_REGEX = /(?:^|\s)stopwatch(?=$|\s|[.,!?;:])/i;
 const TAG_REGEX = /(?:^|\s)#([a-z0-9-]+)(?=$|\s|[.,!?;:])/gi;
 const PRIORITY_REGEX = /(?:^|\s)!(p[123])(?=$|\s|[.,!?;:])/i;
 const ENERGY_BANG_REGEX = /(?:^|\s)!(deep|light)(?=$|\s|[.,!?;:])/i;
@@ -35,6 +36,7 @@ export function parseQuickAddInput(rawText) {
       cleanTitle: '',
       startHHMM: null,
       durationMinutes: null,
+      timerMode: null,
       category: null,
       priority: null,
       energy: null,
@@ -44,6 +46,7 @@ export function parseQuickAddInput(rawText) {
   let working = rawText.slice(0, 1000);
   let category = null;
   let durationMinutes = null;
+  let timerMode = null;
   let startHHMM = null;
   let priority = null;
   let energy = null;
@@ -61,9 +64,13 @@ export function parseQuickAddInput(rawText) {
     working = working.replace(energyMatch[0], ' ');
   }
 
-  // 2. Hash tags (#study, #engineering, #light, #p1, etc.)
+  // 2. Hash tags (#study, #engineering, #light, #p1, #open, #stopwatch, etc.)
   working = working.replace(TAG_REGEX, (fullMatch, rawTag) => {
     const lower = rawTag.toLowerCase();
+    if (lower === 'open' || lower === 'stopwatch') {
+      timerMode = 'stopwatch';
+      return ' ';
+    }
     if (lower === 'p1' || lower === 'p2' || lower === 'p3') {
       priority = lower;
       return ' ';
@@ -84,6 +91,12 @@ export function parseQuickAddInput(rawText) {
     }
     return fullMatch;
   });
+
+  // 2b. Standalone `stopwatch` keyword token
+  if (STOPWATCH_WORD_REGEX.test(working)) {
+    timerMode = 'stopwatch';
+    working = working.replace(STOPWATCH_WORD_REGEX, ' ');
+  }
 
   // 3. Time tokens (12-hour e.g. 5pm / 5:30pm / @9am first, then 24-hour e.g. 14:00)
   const match12h = working.match(TIME_12H_REGEX);
@@ -120,13 +133,16 @@ export function parseQuickAddInput(rawText) {
   }
 
   const normalizedTitle = working.replace(/\s+/g, ' ').trim();
-  const hasTokens = Boolean(category || startHHMM || durationMinutes || priority || energy);
+  const hasTokens = Boolean(
+    category || startHHMM || durationMinutes || timerMode || priority || energy
+  );
 
   return {
     hasTokens,
     cleanTitle: normalizedTitle || rawText.trim(),
     startHHMM,
     durationMinutes,
+    timerMode,
     category,
     priority,
     energy,

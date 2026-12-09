@@ -177,7 +177,11 @@ export function DaySchedulePanel({ onEditTask }) {
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6E5361] tabular-nums">
                       <span>{formatTimeRange(task.scheduledStart, task.scheduledEnd, use12Hour)}</span>
                       <span className="text-rose-300">·</span>
-                      <span className="text-[#E11D48]">{formatDuration(task.durationMinutes)}</span>
+                      <span className="text-[#E11D48]">
+                        {task.timerMode === 'stopwatch'
+                          ? 'Flow'
+                          : formatDuration(task.durationMinutes)}
+                      </span>
                     </div>
 
                     <p
@@ -255,7 +259,9 @@ export function DaySchedulePanel({ onEditTask }) {
                 >
                   <p className="truncate text-xs font-medium text-[#2A1822]">{task.title}</p>
                   <p className="text-[11px] text-[#6E5361] tabular-nums">
-                    {formatDuration(task.durationMinutes)} · Click to assign clock slot
+                    {task.timerMode === 'stopwatch'
+                      ? 'Flow / Open · Ready anytime'
+                      : `${formatDuration(task.durationMinutes)} · Click to assign clock slot`}
                   </p>
                 </button>
                 <button

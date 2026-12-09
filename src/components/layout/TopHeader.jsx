@@ -87,7 +87,7 @@ export function TopHeader({ timerState }) {
   const dateTasks = tasks.filter((t) => t.dateKey === selectedDate);
   const completedCount = dateTasks.filter((t) => t.status === 'completed').length;
   const totalPlannedMins = dateTasks.reduce(
-    (sum, t) => sum + (Number(t.durationMinutes) || 0),
+    (sum, t) => sum + (t.timerMode === 'stopwatch' ? 0 : Number(t.durationMinutes) || 0),
     0
   );
   const totalActualSecs = dateTasks.reduce(
@@ -99,9 +99,10 @@ export function TopHeader({ timerState }) {
   const todayKey = getLocalDateKey(new Date());
   const isToday = selectedDate === todayKey;
 
-  const { activeSession, activeTask, remainingMs } = timerState;
+  const { activeSession, activeTask, remainingMs, formatted } = timerState;
   const showMinimizedFocusPill = activeSession && activeTask && !activeSession.isOverlayOpen;
-  const miniCountdown = formatCountdown(remainingMs).formatted;
+  const isStopwatchSession = activeSession?.timerMode === 'stopwatch';
+  const miniClockText = formatted || formatCountdown(remainingMs).formatted;
 
   const handleLogout = async () => {
     await logout();
@@ -200,10 +201,17 @@ export function TopHeader({ timerState }) {
                 }`}
               />
               <span className="max-w-[120px] truncate text-xs font-medium text-[#2A1822]">
-                {activeSession.phase === 'break' ? `Break · ${activeTask.title}` : activeTask.title}
+                {activeSession.phase === 'break'
+                  ? `Break · ${activeTask.title}`
+                  : isStopwatchSession
+                  ? `Flow · ${activeTask.title}`
+                  : activeTask.title}
               </span>
-              <span className="font-[family-name:var(--font-mono)] text-xs font-semibold tabular-nums text-[#E11D48]">
-                {activeSession.status === 'completed_alert' ? '00:00' : miniCountdown}
+              <span
+                data-testid="header-mini-timer"
+                className="font-[family-name:var(--font-mono)] text-xs font-semibold tabular-nums text-[#E11D48]"
+              >
+                {activeSession.status === 'completed_alert' ? '00:00' : miniClockText}
               </span>
               {activeSession.status === 'running' && (
                 <button

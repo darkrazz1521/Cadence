@@ -45,7 +45,13 @@ export function AutoPlanModal() {
   );
 
   const flexibleTasks = useMemo(
-    () => dateTasks.filter((t) => (!t.scheduledStart || !t.scheduledEnd) && t.status !== 'completed'),
+    () =>
+      dateTasks.filter(
+        (t) =>
+          (!t.scheduledStart || !t.scheduledEnd) &&
+          t.status !== 'completed' &&
+          t.timerMode !== 'stopwatch'
+      ),
     [dateTasks]
   );
 

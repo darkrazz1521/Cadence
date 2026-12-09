@@ -64,13 +64,14 @@ function commitElapsedOnTasks(tasks, session, now = Date.now()) {
     !session ||
     session.status !== 'running' ||
     session.phase === 'break' ||
-    !session.endTime ||
-    !session.lastCommittedAt
+    !session.lastCommittedAt ||
+    (session.timerMode !== 'stopwatch' && !session.endTime)
   ) {
     return { tasks, session, changedTask: null };
   }
 
-  const effectiveNow = Math.min(now, session.endTime);
+  const effectiveNow =
+    session.timerMode === 'stopwatch' ? now : Math.min(now, session.endTime);
   const elapsedMs = Math.max(0, effectiveNow - session.lastCommittedAt);
   const wholeSeconds = Math.floor(elapsedMs / 1000);
 
@@ -680,6 +681,7 @@ export const useTaskStore = create((set, get) => ({
           category: task.category,
           priority: task.priority,
           energy: task.energy,
+          timerMode: task.timerMode === 'stopwatch' ? 'stopwatch' : 'countdown',
           status: task.status,
           scheduledStart: task.scheduledStart,
           scheduledEnd: task.scheduledEnd,
@@ -1631,6 +1633,7 @@ export const useTaskStore = create((set, get) => ({
     category = 'Deep Work',
     priority = 'p2',
     energy = 'deep',
+    timerMode = 'countdown',
     scheduledStart = null,
     scheduledEnd = null,
     durationMinutes = 30,
@@ -1641,6 +1644,7 @@ export const useTaskStore = create((set, get) => ({
     const cleanTitle = sanitizeText(title, 140);
     if (!cleanTitle) return null;
 
+    const resolvedTimerMode = timerMode === 'stopwatch' ? 'stopwatch' : 'countdown';
     const resolvedDateKey =
       dateKey || (scheduledStart ? getLocalDateKey(scheduledStart) : get().selectedDate);
 
@@ -1656,6 +1660,13 @@ export const useTaskStore = create((set, get) => ({
     const cloud = isCloudMode();
     const tempId = cloud ? generateId('temp') : generateId('task');
     const authUser = useAuthStore.getState().user;
+    const rawDuration = Number(durationMinutes);
+    const resolvedDuration =
+      resolvedTimerMode === 'stopwatch'
+        ? Number.isFinite(rawDuration) && rawDuration >= 0
+          ? Math.min(1440, Math.round(rawDuration))
+          : 0
+        : Math.max(1, Math.min(1440, Math.round(Number.isFinite(rawDuration) ? rawDuration : 30)));
 
     const newTask = {
       id: tempId,
@@ -1665,10 +1676,11 @@ export const useTaskStore = create((set, get) => ({
       category: sanitizeText(category, 40) || 'Deep Work',
       priority: ['p1', 'p2', 'p3'].includes(priority) ? priority : 'p2',
       energy: ['deep', 'light'].includes(energy) ? energy : 'deep',
+      timerMode: resolvedTimerMode,
       status: 'pending',
       scheduledStart: scheduledStart || null,
       scheduledEnd: scheduledEnd || null,
-      durationMinutes: Math.max(1, Math.round(Number(durationMinutes) || 30)),
+      durationMinutes: resolvedDuration,
       actualTimeSpentSeconds: 0,
       isInbox: false,
       dateKey: resolvedDateKey,
@@ -1691,6 +1703,7 @@ export const useTaskStore = create((set, get) => ({
         category: newTask.category,
         priority: newTask.priority,
         energy: newTask.energy,
+        timerMode: newTask.timerMode,
         status: newTask.status,
         scheduledStart: newTask.scheduledStart,
         scheduledEnd: newTask.scheduledEnd,
@@ -1781,16 +1794,32 @@ export const useTaskStore = create((set, get) => ({
       const nextDateKey =
         updates.dateKey || (scheduledStart ? getLocalDateKey(scheduledStart) : task.dateKey);
 
-      const nextDuration =
-        updates.durationMinutes !== undefined
-          ? Math.max(1, Math.round(Number(updates.durationMinutes) || task.durationMinutes))
+      const nextTimerMode =
+        updates.timerMode !== undefined
+          ? updates.timerMode === 'stopwatch'
+            ? 'stopwatch'
+            : 'countdown'
+          : task.timerMode === 'stopwatch'
+          ? 'stopwatch'
+          : 'countdown';
+
+      const minDur = nextTimerMode === 'stopwatch' ? 0 : 1;
+      let nextDuration = task.durationMinutes;
+      if (updates.durationMinutes !== undefined) {
+        const parsedDur = Number(updates.durationMinutes);
+        nextDuration = Number.isFinite(parsedDur)
+          ? Math.max(minDur, Math.min(1440, Math.round(parsedDur)))
           : task.durationMinutes;
+      } else if (nextTimerMode === 'countdown' && (Number(task.durationMinutes) || 0) < 1) {
+        nextDuration = 30;
+      }
 
       patchedFields = {
         ...updates,
         title: nextTitle,
         description: nextDesc,
         category: nextCategory,
+        timerMode: nextTimerMode,
         scheduledStart,
         scheduledEnd,
         dateKey: nextDateKey,
@@ -1905,7 +1934,7 @@ export const useTaskStore = create((set, get) => ({
     let patch = null;
 
     const nextTasks = previousTasks.map((task) => {
-      if (task.id !== taskId) return task;
+      if (task.id !== taskId || task.timerMode === 'stopwatch') return task;
       let nextScheduledEnd = task.scheduledEnd;
       if (task.scheduledEnd) {
         const endMs = new Date(task.scheduledEnd).getTime();
@@ -1924,12 +1953,12 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
+    if (!patch) return;
+
     saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
-    if (patch) {
-      get()._syncPatch(taskId, patch, previousTasks);
-    }
+    get()._syncPatch(taskId, patch, previousTasks);
   },
 
   // Sub-task CRUD (FR-02, FR-03, FR-04)
@@ -2008,12 +2037,12 @@ export const useTaskStore = create((set, get) => ({
       };
     });
 
+    if (!patch) return;
+
     saveLocalAllIfGuest(nextTasks, get().inboxTasks);
     set({ tasks: nextTasks });
 
-    if (patch) {
-      get()._syncPatch(taskId, patch, previousTasks);
-    }
+    get()._syncPatch(taskId, patch, previousTasks);
   },
 
   deleteSubtask: (taskId, subtaskId) => {
@@ -2102,26 +2131,51 @@ export const useTaskStore = create((set, get) => ({
     );
     saveLocalAllIfGuest(nextTasks, get().inboxTasks);
 
-    const totalBlockFocusMs = Math.max(1, Number(targetTask.durationMinutes) || 30) * 60 * 1000;
-    const cyclePreset = preferences.defaultCyclePreset || 'off';
-    const { phaseDurationMs, remainingFocusBudgetMs } = computeCycleSplit(
-      totalBlockFocusMs,
-      cyclePreset
-    );
+    const isStopwatchTask = targetTask.timerMode === 'stopwatch';
+    let newSession;
 
-    const newSession = {
-      taskId,
-      status: 'running',
-      cyclePreset,
-      phase: 'focus',
-      cycleNumber: 1,
-      totalDurationMs: phaseDurationMs,
-      endTime: now + phaseDurationMs,
-      remainingMsWhenPaused: null,
-      remainingFocusBudgetMs,
-      lastCommittedAt: now,
-      isOverlayOpen: true,
-    };
+    if (isStopwatchTask) {
+      const baseAccumulatedMs = Math.max(0, Number(targetTask.actualTimeSpentSeconds) || 0) * 1000;
+      newSession = {
+        taskId,
+        timerMode: 'stopwatch',
+        status: 'running',
+        cyclePreset: 'off',
+        phase: 'focus',
+        cycleNumber: 1,
+        startedAt: now,
+        firstStartedAt: now,
+        accumulatedMsWhenPaused: baseAccumulatedMs,
+        totalDurationMs: 0,
+        endTime: null,
+        remainingMsWhenPaused: null,
+        remainingFocusBudgetMs: 0,
+        lastCommittedAt: now,
+        isOverlayOpen: true,
+      };
+    } else {
+      const totalBlockFocusMs = Math.max(1, Number(targetTask.durationMinutes) || 30) * 60 * 1000;
+      const cyclePreset = preferences.defaultCyclePreset || 'off';
+      const { phaseDurationMs, remainingFocusBudgetMs } = computeCycleSplit(
+        totalBlockFocusMs,
+        cyclePreset
+      );
+
+      newSession = {
+        taskId,
+        timerMode: 'countdown',
+        status: 'running',
+        cyclePreset,
+        phase: 'focus',
+        cycleNumber: 1,
+        totalDurationMs: phaseDurationMs,
+        endTime: now + phaseDurationMs,
+        remainingMsWhenPaused: null,
+        remainingFocusBudgetMs,
+        lastCommittedAt: now,
+        isOverlayOpen: true,
+      };
+    }
 
     storageService.saveActiveSession(newSession);
     set({ tasks: nextTasks, activeSession: newSession });
@@ -2147,7 +2201,11 @@ export const useTaskStore = create((set, get) => ({
     storageService.savePreferences(nextPrefs);
 
     const { tasks: previousTasks, activeSession } = get();
-    if (!activeSession || activeSession.status === 'completed_alert') {
+    if (
+      !activeSession ||
+      activeSession.status === 'completed_alert' ||
+      activeSession.timerMode === 'stopwatch'
+    ) {
       set({ preferences: nextPrefs });
       return;
     }
@@ -2262,14 +2320,29 @@ export const useTaskStore = create((set, get) => ({
 
     const now = Date.now();
     const committed = commitElapsedOnTasks(previousTasks, activeSession, now);
-    const remainingMs = Math.max(0, activeSession.endTime - now);
 
-    const nextSession = {
-      ...committed.session,
-      status: 'paused',
-      endTime: null,
-      remainingMsWhenPaused: remainingMs,
-    };
+    let nextSession;
+    if (activeSession.timerMode === 'stopwatch') {
+      const segmentElapsedMs = activeSession.startedAt
+        ? Math.max(0, now - activeSession.startedAt)
+        : 0;
+      nextSession = {
+        ...committed.session,
+        status: 'paused',
+        startedAt: null,
+        accumulatedMsWhenPaused: (committed.session.accumulatedMsWhenPaused || 0) + segmentElapsedMs,
+        endTime: null,
+        remainingMsWhenPaused: null,
+      };
+    } else {
+      const remainingMs = Math.max(0, activeSession.endTime - now);
+      nextSession = {
+        ...committed.session,
+        status: 'paused',
+        endTime: null,
+        remainingMsWhenPaused: remainingMs,
+      };
+    }
 
     saveLocalAllIfGuest(committed.tasks, get().inboxTasks);
     storageService.saveActiveSession(nextSession);
@@ -2291,6 +2364,20 @@ export const useTaskStore = create((set, get) => ({
     if (!activeSession || activeSession.status !== 'paused') return;
 
     const now = Date.now();
+    if (activeSession.timerMode === 'stopwatch') {
+      const nextSession = {
+        ...activeSession,
+        status: 'running',
+        startedAt: now,
+        endTime: null,
+        remainingMsWhenPaused: null,
+        lastCommittedAt: now,
+        isOverlayOpen: true,
+      };
+      set(persistSessionAndReturn(nextSession));
+      return;
+    }
+
     const remaining = Math.max(1000, activeSession.remainingMsWhenPaused ?? 0);
     const nextSession = {
       ...activeSession,
@@ -2307,7 +2394,7 @@ export const useTaskStore = create((set, get) => ({
   extendActiveTimer: (extraMinutes = 5) => {
     unlockAudio();
     const { tasks: previousTasks, activeSession } = get();
-    if (!activeSession) return;
+    if (!activeSession || activeSession.timerMode === 'stopwatch') return;
 
     const extraMins = Math.max(1, Math.round(Number(extraMinutes) || 5));
     const extraMs = extraMins * 60 * 1000;
@@ -2466,11 +2553,12 @@ export const useTaskStore = create((set, get) => ({
     return { outcome: 'completed_alert' };
   },
 
-  completeFocusTask: () => {
+  completeFocusTask: (options) => {
     stopAmbientSound();
     const { tasks: previousTasks, activeSession } = get();
     if (!activeSession) return;
 
+    const shouldLogWindow = options?.logActualWindow === true;
     const now = Date.now();
     const committed = commitElapsedOnTasks(previousTasks, activeSession, now);
     let completedTaskPatch = null;
@@ -2481,6 +2569,29 @@ export const useTaskStore = create((set, get) => ({
         status: 'completed',
         actualTimeSpentSeconds: t.actualTimeSpentSeconds,
       };
+
+      if (
+        shouldLogWindow &&
+        activeSession.timerMode === 'stopwatch' &&
+        (!t.scheduledStart || !t.scheduledEnd) &&
+        activeSession.firstStartedAt
+      ) {
+        const targetDateKey = t.dateKey || getLocalDateKey(now);
+        let startMs = activeSession.firstStartedAt;
+        if (getLocalDateKey(startMs) === targetDateKey) {
+          const [y, m, d] = targetDateKey.split('-').map(Number);
+          const dayEndCapMs = new Date(y, m - 1, d, 23, 59, 0, 0).getTime();
+          if (startMs >= dayEndCapMs) {
+            startMs = dayEndCapMs - 60000;
+          }
+          const endMs = Math.min(dayEndCapMs, Math.max(startMs + 60000, now));
+          if (endMs > startMs) {
+            completedTaskPatch.scheduledStart = new Date(startMs).toISOString();
+            completedTaskPatch.scheduledEnd = new Date(endMs).toISOString();
+          }
+        }
+      }
+
       return { ...t, ...completedTaskPatch };
     });
 

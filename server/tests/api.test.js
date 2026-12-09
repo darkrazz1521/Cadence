@@ -1031,3 +1031,173 @@ test('Phase 8 Google Calendar: graceful unconfigured handling + mocked OAuth con
     delete process.env.GOOGLE_REDIRECT_URI;
   }
 });
+
+test('Flow Stopwatch Mode: creation, zero duration rules, updates, bulk import & honest analytics exclusion', async () => {
+  const regRes = await api('/api/auth/register', {
+    method: 'POST',
+    body: {
+      name: 'Flow User',
+      email: 'flow@example.com',
+      password: 'Password123!',
+    },
+  });
+  assert.equal(regRes.status, 201);
+  const token = regRes.data.token;
+
+  // 1. Create open-ended stopwatch task with durationMinutes: 0
+  const flowRes = await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Open Research Session',
+      category: 'Deep Work',
+      dateKey: '2026-12-08',
+      timerMode: 'stopwatch',
+      durationMinutes: 0,
+    },
+  });
+  assert.equal(flowRes.status, 201);
+  assert.equal(flowRes.data.task.timerMode, 'stopwatch');
+  assert.equal(flowRes.data.task.durationMinutes, 0);
+  assert.equal(flowRes.data.task.scheduledStart, null);
+  assert.equal(flowRes.data.task.scheduledEnd, null);
+
+  // 2. Countdown task with durationMinutes: 0 is rejected (400)
+  const badCountdown = await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Zero Countdown Task',
+      category: 'Deep Work',
+      dateKey: '2026-12-08',
+      timerMode: 'countdown',
+      durationMinutes: 0,
+    },
+  });
+  assert.equal(badCountdown.status, 400);
+
+  // Invalid timerMode rejected (400)
+  const badMode = await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Bad Mode Task',
+      dateKey: '2026-12-08',
+      timerMode: 'infinite',
+    },
+  });
+  assert.equal(badMode.status, 400);
+
+  // 3. Create Inbox stopwatch task
+  const inboxFlow = await api('/api/tasks', {
+    method: 'POST',
+    token,
+    body: {
+      title: 'Inbox Exploratory Spike',
+      isInbox: true,
+      timerMode: 'stopwatch',
+      durationMinutes: 0,
+    },
+  });
+  assert.equal(inboxFlow.status, 201);
+  assert.equal(inboxFlow.data.task.isInbox, true);
+  assert.equal(inboxFlow.data.task.timerMode, 'stopwatch');
+  assert.equal(inboxFlow.data.task.durationMinutes, 0);
+
+  // 4. Finish & log stopwatch window + actualTimeSpentSeconds via PATCH
+  const patchFlow = await api(`/api/tasks/${flowRes.data.task.id}`, {
+    method: 'PATCH',
+    token,
+    body: {
+      status: 'completed',
+      actualTimeSpentSeconds: 1800,
+      scheduledStart: '2026-12-08T10:00:00.000Z',
+      scheduledEnd: '2026-12-08T10:30:00.000Z',
+    },
+  });
+  assert.equal(patchFlow.status, 200);
+  assert.equal(patchFlow.data.task.timerMode, 'stopwatch');
+  assert.equal(patchFlow.data.task.durationMinutes, 0);
+  assert.equal(patchFlow.data.task.actualTimeSpentSeconds, 1800);
+  assert.equal(patchFlow.data.task.scheduledStart, '2026-12-08T10:00:00.000Z');
+  assert.equal(patchFlow.data.task.scheduledEnd, '2026-12-08T10:30:00.000Z');
+
+  // 5. Converting stopwatch task -> countdown without duration defaults cleanly to 30m
+  const convertRes = await api(`/api/tasks/${inboxFlow.data.task.id}`, {
+    method: 'PATCH',
+    token,
+    body: {
+      isInbox: false,
+      dateKey: '2026-12-08',
+      timerMode: 'countdown',
+    },
+  });
+  assert.equal(convertRes.status, 200);
+  assert.equal(convertRes.data.task.timerMode, 'countdown');
+  assert.equal(convertRes.data.task.durationMinutes, 30);
+
+  // 6. Bulk import mix of countdown & stopwatch
+  const bulkRes = await api('/api/tasks/bulk', {
+    method: 'POST',
+    token,
+    body: {
+      tasks: [
+        {
+          id: 'bulk-countdown-eng',
+          title: 'Planned Sprint Coding',
+          category: 'Engineering',
+          dateKey: '2026-12-08',
+          durationMinutes: 60,
+          actualTimeSpentSeconds: 3600,
+          status: 'completed',
+          timerMode: 'countdown',
+        },
+        {
+          id: 'bulk-flow-eng',
+          title: 'Unplanned Bug Exploration',
+          category: 'Engineering',
+          dateKey: '2026-12-08',
+          durationMinutes: 0,
+          actualTimeSpentSeconds: 1800,
+          status: 'completed',
+          timerMode: 'stopwatch',
+        },
+      ],
+    },
+  });
+  assert.equal(bulkRes.status, 201);
+  assert.equal(bulkRes.data.tasks.length, 2);
+
+  // 7. Analytics: stopwatch focused time counts in heatmap + weeklyCategorySeconds,
+  //    but stays excluded from plannedMinutes and estimationAccuracy variance calculations
+  const analyticsRes = await api('/api/tasks/analytics?today=2026-12-08&days=90', { token });
+  assert.equal(analyticsRes.status, 200);
+  const { heatmap, last7Days, streaks, weeklyCategorySeconds, estimationAccuracy } =
+    analyticsRes.data;
+
+  const dayEntry = heatmap.find((d) => d.dateKey === '2026-12-08');
+  assert.ok(dayEntry);
+  assert.equal(dayEntry.focusedSeconds, 7200); // 1800 (Deep Work flow) + 3600 (Eng) + 1800 (Eng flow)
+  assert.equal(dayEntry.plannedMinutes, 90); // 60m Eng countdown + 30m converted countdown (0m from stopwatch)
+  assert.equal(streaks.currentStreak, 1);
+  assert.equal(streaks.totalFocusedSeconds, 7200);
+
+  const todayBar = last7Days.find((d) => d.dateKey === '2026-12-08');
+  assert.ok(todayBar);
+  assert.equal(todayBar.plannedMinutes, 90);
+  assert.equal(todayBar.actualMinutes, 120);
+
+  assert.equal(weeklyCategorySeconds['Deep Work'], 1800);
+  assert.equal(weeklyCategorySeconds.Engineering, 5400);
+
+  // Deep Work had ONLY a stopwatch task, so it must NOT appear in estimationAccuracy
+  const deepWorkAcc = estimationAccuracy.find((c) => c.category === 'Deep Work');
+  assert.equal(deepWorkAcc, undefined);
+
+  // Engineering had 60m planned countdown + 60m actual + 30m stopwatch (excluded from variance)
+  const engAcc = estimationAccuracy.find((c) => c.category === 'Engineering');
+  assert.ok(engAcc);
+  assert.equal(engAcc.totalPlannedMinutes, 60);
+  assert.equal(engAcc.totalActualMinutes, 60);
+  assert.equal(engAcc.variancePercent, 0);
+});

@@ -33,9 +33,11 @@ export function TaskEditModal({ task, onClose }) {
   const [energy, setEnergy] = useState(task.energy || 'deep');
   const [dateKey, setDateKey] = useState(task.dateKey);
   const [recurrence, setRecurrence] = useState(task.recurrence || 'none');
-  const [scheduleMode, setScheduleMode] = useState(
-    task.scheduledStart && task.scheduledEnd ? 'window' : 'duration'
-  );
+  const [scheduleMode, setScheduleMode] = useState(() => {
+    if (task.scheduledStart && task.scheduledEnd) return 'window';
+    if (task.timerMode === 'stopwatch') return 'stopwatch';
+    return 'duration';
+  });
   const [durationMinutes, setDurationMinutes] = useState(task.durationMinutes || 30);
   const [startHHMM, setStartHHMM] = useState(
     task.scheduledStart ? isoToHHMM(task.scheduledStart) : '09:00'
@@ -116,10 +118,13 @@ export function TaskEditModal({ task, onClose }) {
       energy,
       dateKey,
       recurrence,
+      timerMode: scheduleMode === 'stopwatch' ? 'stopwatch' : 'countdown',
       scheduledStart: scheduleMode === 'window' ? candidateStartIso : null,
       scheduledEnd: scheduleMode === 'window' ? candidateEndIso : null,
       durationMinutes:
-        scheduleMode === 'window' && timeValidation.durationMinutes
+        scheduleMode === 'stopwatch'
+          ? 0
+          : scheduleMode === 'window' && timeValidation.durationMinutes
           ? timeValidation.durationMinutes
           : durationMinutes,
     });
@@ -279,7 +284,7 @@ export function TaskEditModal({ task, onClose }) {
           {/* Schedule Mode & Time Controls */}
           <div className="rounded-xl border border-rose-900/[0.08] bg-[#FFF2F6]/65 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex rounded-lg border border-rose-900/[0.08] bg-white p-0.5">
+              <div className="inline-flex flex-wrap rounded-lg border border-rose-900/[0.08] bg-white p-0.5">
                 <button
                   type="button"
                   onClick={() => setScheduleMode('window')}
@@ -302,23 +307,41 @@ export function TaskEditModal({ task, onClose }) {
                 >
                   Duration Only
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setScheduleMode('stopwatch')}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                    scheduleMode === 'stopwatch'
+                      ? 'bg-[#E11D48] text-white'
+                      : 'text-[#6E5361] hover:text-[#2A1822]'
+                  }`}
+                >
+                  Open (Stopwatch)
+                </button>
               </div>
 
-              <div className="flex items-center gap-1">
-                {[5, 15, 30].map((ext) => (
-                  <button
-                    key={ext}
-                    type="button"
-                    onClick={() => handleQuickExtend(ext)}
-                    className="rounded-lg border border-rose-900/[0.09] bg-white px-2 py-1 text-[11px] font-semibold text-[#E11D48] transition hover:bg-rose-50"
-                  >
-                    +{ext}m
-                  </button>
-                ))}
-              </div>
+              {scheduleMode !== 'stopwatch' && (
+                <div className="flex items-center gap-1">
+                  {[5, 15, 30].map((ext) => (
+                    <button
+                      key={ext}
+                      type="button"
+                      onClick={() => handleQuickExtend(ext)}
+                      className="rounded-lg border border-rose-900/[0.09] bg-white px-2 py-1 text-[11px] font-semibold text-[#E11D48] transition hover:bg-rose-50"
+                    >
+                      +{ext}m
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {scheduleMode === 'window' ? (
+            {scheduleMode === 'stopwatch' ? (
+              <p className="text-xs text-[#6E5361]">
+                Open-ended <strong className="font-semibold text-[#2A1822]">Flow Stopwatch</strong>{' '}
+                counts up freely with no planned duration and stays excluded from estimation variance.
+              </p>
+            ) : scheduleMode === 'window' ? (
               <div className="flex flex-wrap items-center gap-2.5">
                 <input
                   type="time"

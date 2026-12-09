@@ -106,9 +106,14 @@ function normalizeRestoredTask(raw, forceInbox = null) {
     ? raw.recurrence
     : 'none';
 
+  const timerMode = raw.timerMode === 'stopwatch' ? 'stopwatch' : 'countdown';
   const rawDuration = Number(raw.durationMinutes);
   const durationMinutes =
-    Number.isFinite(rawDuration) && rawDuration >= 1
+    timerMode === 'stopwatch'
+      ? Number.isFinite(rawDuration) && rawDuration >= 0
+        ? Math.min(1440, Math.round(rawDuration))
+        : 0
+      : Number.isFinite(rawDuration) && rawDuration >= 1
       ? Math.min(1440, Math.round(rawDuration))
       : 30;
 
@@ -155,6 +160,7 @@ function normalizeRestoredTask(raw, forceInbox = null) {
     category: sanitizeSafeCategory(raw.category),
     priority,
     energy,
+    timerMode,
     status,
     scheduledStart,
     scheduledEnd,
@@ -416,6 +422,7 @@ export function downloadCsvBackup(allTasks = []) {
     'Category',
     'Priority',
     'Energy',
+    'TimerMode',
     'Status',
     'ScheduledStart',
     'ScheduledEnd',
@@ -429,16 +436,18 @@ export function downloadCsvBackup(allTasks = []) {
   const rows = [headers.map(escapeCsvCell).join(',')];
 
   for (const task of allTasks) {
+    const timerMode = task.timerMode === 'stopwatch' ? 'stopwatch' : 'countdown';
     const row = [
       task.dateKey || '',
       task.title || '',
       task.category || 'Deep Work',
       task.priority || 'p2',
       task.energy || 'deep',
+      timerMode,
       task.status || 'pending',
       task.scheduledStart || '',
       task.scheduledEnd || '',
-      task.durationMinutes ?? 30,
+      task.durationMinutes ?? (timerMode === 'stopwatch' ? 0 : 30),
       task.actualTimeSpentSeconds ?? 0,
       task.isInbox ? 'true' : 'false',
       task.recurrence || 'none',

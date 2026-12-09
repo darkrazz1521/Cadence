@@ -140,7 +140,7 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
   const nowTopPx = ((currentMins - gridStartMins) / 60) * HOUR_HEIGHT_PX;
 
   const totalBookedMins = scheduledTasks.reduce(
-    (sum, t) => sum + (Number(t.durationMinutes) || 0),
+    (sum, t) => sum + (t.timerMode === 'stopwatch' ? 0 : Number(t.durationMinutes) || 0),
     0
   );
   const overlapCount = positionedBlocks.filter((b) => b.hasOverlap).length;
@@ -471,7 +471,10 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
           <span>
             Select any hour row below to schedule{' '}
             <strong>&ldquo;{pendingInboxTask.title}&rdquo;</strong> (
-            {formatDuration(pendingInboxTask.durationMinutes)}).
+            {pendingInboxTask.timerMode === 'stopwatch'
+              ? 'Flow'
+              : formatDuration(pendingInboxTask.durationMinutes)}
+            ).
           </span>
           <button
             type="button"
@@ -723,7 +726,13 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                               {formatTimeRange(previewStartIso, previewEndIso, use12Hour)}
                             </span>
                             <span className="font-semibold text-[#E11D48]">
-                              {formatDuration(previewDuration)}
+                              {task.timerMode === 'stopwatch' && !isDraggingThis
+                                ? `Flow${
+                                    task.actualTimeSpentSeconds > 0
+                                      ? ` · ${Math.max(1, Math.round(task.actualTimeSpentSeconds / 60))}m`
+                                      : ''
+                                  }`
+                                : formatDuration(previewDuration)}
                             </span>
                             {progress.hasSubtasks && !isDraggingThis && (
                               <span>
@@ -877,7 +886,11 @@ export function HourlyTimelineView({ onEditTask, onScheduleAtSlot }) {
                       </p>
                       <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[#6E5361] tabular-nums">
                         <Clock className="h-3 w-3" />
-                        <span>{formatDuration(task.durationMinutes)} · Assign slot</span>
+                        <span>
+                          {task.timerMode === 'stopwatch'
+                            ? 'Flow / Open · Assign slot'
+                            : `${formatDuration(task.durationMinutes)} · Assign slot`}
+                        </span>
                       </p>
                     </button>
                     <button

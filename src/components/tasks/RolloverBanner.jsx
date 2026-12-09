@@ -126,7 +126,9 @@ export function RolloverBanner() {
                       </div>
                       <span className="inline-flex shrink-0 items-center gap-1 font-[family-name:var(--font-mono)] text-[11px] font-medium text-[#6E5361] tabular-nums">
                         <Clock className="h-3 w-3 text-[#9D7688]" />
-                        {formatDuration(task.durationMinutes)}
+                        {task.timerMode === 'stopwatch'
+                          ? 'Flow'
+                          : formatDuration(task.durationMinutes)}
                       </span>
                     </div>
 

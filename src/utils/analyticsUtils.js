@@ -24,7 +24,8 @@ export function computeDailyAnalytics(tasks = []) {
     totalSubtasks += subs.length;
     completedSubtasks += subs.filter((s) => s.isCompleted).length;
 
-    const taskPlannedMins = Number(task.durationMinutes) || 0;
+    const isStopwatch = task.timerMode === 'stopwatch';
+    const taskPlannedMins = !isStopwatch ? Number(task.durationMinutes) || 0 : 0;
     const taskActualSecs = Number(task.actualTimeSpentSeconds) || 0;
 
     plannedMinutes += taskPlannedMins;

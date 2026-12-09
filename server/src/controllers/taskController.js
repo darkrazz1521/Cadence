@@ -18,6 +18,7 @@ const MAX_SUBTASKS_PER_TASK = 50;
 const MAX_ACTUAL_SECONDS = 31622400; // 366 days
 const MAX_TASK_RANGE_DAYS = 90;
 const ALLOWED_STATUSES = new Set(['pending', 'in_progress', 'completed']);
+const ALLOWED_TIMER_MODES = new Set(['countdown', 'stopwatch']);
 const ALLOWED_RECURRENCES = new Set(['none', 'daily', 'weekdays', 'weekly']);
 const ALLOWED_PRIORITIES = new Set(['p1', 'p2', 'p3']);
 const ALLOWED_ENERGIES = new Set(['deep', 'light']);
@@ -66,12 +67,13 @@ function sanitizeSubtasks(rawSubtasks, resetCompletion = false) {
     .filter(Boolean);
 }
 
-function resolveOptionalDuration(rawDuration, fallback = 30) {
+function resolveOptionalDuration(rawDuration, fallback = 30, timerMode = 'countdown') {
+  const minMins = timerMode === 'stopwatch' ? 0 : 1;
   if (rawDuration === undefined || rawDuration === null) {
-    return { value: fallback, error: null };
+    return { value: Math.max(minMins, fallback), error: null };
   }
   return parseBoundedFiniteNumber(rawDuration, {
-    min: 1,
+    min: minMins,
     max: 1440,
     integer: true,
     fieldName: 'durationMinutes',
@@ -115,10 +117,22 @@ function buildTaskPayload(body, userId) {
     energy = body.energy;
   }
 
+  let timerMode = 'countdown';
+  if (body.timerMode !== undefined && body.timerMode !== null) {
+    if (!ALLOWED_TIMER_MODES.has(body.timerMode)) {
+      return { error: 'timerMode must be countdown or stopwatch.' };
+    }
+    timerMode = body.timerMode;
+  }
+
   const isInbox = Boolean(body.isInbox);
 
   if (isInbox) {
-    const parsedDur = resolveOptionalDuration(body.durationMinutes, 30);
+    const parsedDur = resolveOptionalDuration(
+      body.durationMinutes,
+      timerMode === 'stopwatch' ? 0 : 30,
+      timerMode
+    );
     if (parsedDur.error) {
       return { error: parsedDur.error };
     }
@@ -132,6 +146,7 @@ function buildTaskPayload(body, userId) {
         category: resolveCategory(body.category, 'Deep Work'),
         priority,
         energy,
+        timerMode,
         status: 'pending',
         scheduledStart: null,
         scheduledEnd: null,
@@ -168,8 +183,12 @@ function buildTaskPayload(body, userId) {
   const recurrence = ALLOWED_RECURRENCES.has(body.recurrence) ? body.recurrence : 'none';
 
   const defaultDur =
-    start && end ? Math.max(1, Math.min(1440, Math.round((end.getTime() - start.getTime()) / 60000))) : 30;
-  const parsedDur = resolveOptionalDuration(body.durationMinutes, defaultDur);
+    timerMode === 'stopwatch'
+      ? 0
+      : start && end
+      ? Math.max(1, Math.min(1440, Math.round((end.getTime() - start.getTime()) / 60000)))
+      : 30;
+  const parsedDur = resolveOptionalDuration(body.durationMinutes, defaultDur, timerMode);
   if (parsedDur.error) {
     return { error: parsedDur.error };
   }
@@ -197,6 +216,7 @@ function buildTaskPayload(body, userId) {
       category: resolveCategory(body.category, 'Deep Work'),
       priority,
       energy,
+      timerMode,
       status,
       scheduledStart: start,
       scheduledEnd: end,
@@ -460,6 +480,16 @@ export async function updateTask(req, res, next) {
       task.status = updates.status;
     }
 
+    if (updates.timerMode !== undefined) {
+      if (!ALLOWED_TIMER_MODES.has(updates.timerMode)) {
+        return res.status(400).json({ error: 'timerMode must be countdown or stopwatch.' });
+      }
+      task.timerMode = updates.timerMode;
+      if (updates.timerMode === 'countdown' && updates.durationMinutes === undefined && (task.durationMinutes || 0) < 1) {
+        task.durationMinutes = 30;
+      }
+    }
+
     if (updates.isInbox !== undefined) {
       task.isInbox = Boolean(updates.isInbox);
     }
@@ -517,8 +547,9 @@ export async function updateTask(req, res, next) {
     }
 
     if (updates.durationMinutes !== undefined) {
+      const effectiveTimerMode = task.timerMode === 'stopwatch' ? 'stopwatch' : 'countdown';
       const parsedDur = parseBoundedFiniteNumber(updates.durationMinutes, {
-        min: 1,
+        min: effectiveTimerMode === 'stopwatch' ? 0 : 1,
         max: 1440,
         integer: true,
         fieldName: 'durationMinutes',

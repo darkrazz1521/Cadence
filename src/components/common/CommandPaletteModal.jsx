@@ -211,9 +211,9 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
         id: `task_${task.id}`,
         group: 'Scheduled & Flexible Tasks',
         title: task.title,
-        subtitle: `${task.category} · ${formatDuration(task.durationMinutes)} · ${
-          isDone ? 'Completed (Edit)' : 'Enter to start Focus'
-        }`,
+        subtitle: `${task.category} · ${
+          task.timerMode === 'stopwatch' ? 'Flow / Open' : formatDuration(task.durationMinutes)
+        } · ${isDone ? 'Completed (Edit)' : 'Enter to start Focus'}`,
         dotClass: catStyle.dot,
         icon: isDone ? CheckCircle2 : Play,
         run: () => {
@@ -231,7 +231,9 @@ export function CommandPaletteModal({ onFocusComposer, onEditTask }) {
       id: `inbox_${task.id}`,
       group: 'Brain Dump Inbox',
       title: task.title,
-      subtitle: `${task.category} · ${formatDuration(task.durationMinutes)} · Unscheduled`,
+      subtitle: `${task.category} · ${
+        task.timerMode === 'stopwatch' ? 'Flow / Open' : formatDuration(task.durationMinutes)
+      } · Unscheduled`,
       icon: Inbox,
       run: () => {
         closePalette();

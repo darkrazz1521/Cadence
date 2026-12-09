@@ -76,7 +76,8 @@ export function computeMultiDayAnalytics(allTasks = [], { days = 90, todayKey } 
   for (const task of allTasks) {
     if (!task || task.isInbox || !task.dateKey) continue;
     const key = task.dateKey;
-    const plannedMins = Math.max(0, Number(task.durationMinutes) || 0);
+    const isStopwatch = task.timerMode === 'stopwatch';
+    const plannedMins = !isStopwatch ? Math.max(0, Number(task.durationMinutes) || 0) : 0;
     const actualSecs = Math.max(0, Number(task.actualTimeSpentSeconds) || 0);
     const category = task.category || 'Deep Work';
 
@@ -95,7 +96,7 @@ export function computeMultiDayAnalytics(allTasks = [], { days = 90, todayKey } 
       weeklyCategorySeconds[category] = (weeklyCategorySeconds[category] || 0) + actualSecs;
     }
 
-    if (bucket && actualSecs > 0 && plannedMins > 0) {
+    if (!isStopwatch && bucket && actualSecs > 0 && plannedMins > 0) {
       const current = categoryStats.get(category) || {
         category,
         sampleCount: 0,

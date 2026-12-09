@@ -38,6 +38,7 @@ import { calculateTaskProgress } from '../../utils/taskUtils';
 import {
   formatActualSeconds,
   formatDuration,
+  formatTimeDisplay,
   formatTimeRange,
 } from '../../utils/timeUtils';
 
@@ -77,12 +78,18 @@ export function FocusModeOverlay({ timerState }) {
   const [isScratchpadOpen, setIsScratchpadOpen] = useState(false);
   const [scratchpadInput, setScratchpadInput] = useState('');
   const [sentNotice, setSentNotice] = useState('');
+  const [logActualWindow, setLogActualWindow] = useState(true);
 
   const isOverlayOpen = Boolean(activeSession?.isOverlayOpen && activeTask);
   const isRunning = activeSession?.status === 'running';
   const isPaused = activeSession?.status === 'paused';
   const isTimeUp = activeSession?.status === 'completed_alert';
   const isBreak = activeSession?.phase === 'break';
+  const isStopwatch = activeSession?.timerMode === 'stopwatch';
+
+  useEffect(() => {
+    setLogActualWindow(true);
+  }, [activeTask?.id]);
 
   // Auto-play/pause ambient soundscapes cleanly with Focus Mode lifecycle
   useEffect(() => {
@@ -141,11 +148,11 @@ export function FocusModeOverlay({ timerState }) {
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.985 }}
-      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#FFF9FB]/96 backdrop-blur-2xl"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-50 flex w-full max-w-full flex-col overflow-x-hidden overflow-y-auto bg-[#FFF9FB]/96 backdrop-blur-2xl"
       role="dialog"
       aria-modal="true"
       aria-label={`Focus Mode for ${activeTask.title}`}
@@ -153,7 +160,7 @@ export function FocusModeOverlay({ timerState }) {
       {/* Calm Breathing Blush-Rose Sanctuary Aurora Backdrop */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
-          className={`cadence-aurora-slow absolute left-[45%] top-[34%] h-[540px] w-[540px] rounded-full blur-3xl transition-colors duration-1000 ${
+          className={`cadence-aurora-slow absolute left-[45%] top-[34%] h-[280px] w-[280px] rounded-full blur-3xl transition-colors duration-1000 sm:h-[540px] sm:w-[540px] ${
             isTimeUp || isBreak
               ? 'bg-emerald-200/45'
               : isPaused
@@ -162,7 +169,7 @@ export function FocusModeOverlay({ timerState }) {
           }`}
         />
         <div
-          className={`cadence-aurora-slow-alt absolute left-[58%] top-[56%] h-[420px] w-[420px] rounded-full blur-3xl transition-colors duration-1000 ${
+          className={`cadence-aurora-slow-alt absolute left-[58%] top-[56%] h-[240px] w-[240px] rounded-full blur-3xl transition-colors duration-1000 sm:h-[420px] sm:w-[420px] ${
             isTimeUp || isBreak
               ? 'bg-teal-200/40'
               : isPaused
@@ -173,8 +180,8 @@ export function FocusModeOverlay({ timerState }) {
       </div>
 
       {/* Top Frosted Focus Header Bar */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-rose-900/[0.07] bg-white/80 px-4 py-3.5 shadow-[0_1px_2px_rgba(42,24,34,0.03)] backdrop-blur-xl sm:px-8">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="relative z-10 flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 border-b border-rose-900/[0.07] bg-white/80 px-4 py-3.5 shadow-[0_1px_2px_rgba(42,24,34,0.03)] backdrop-blur-xl sm:px-8">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold shadow-2xs ${
               isTimeUp
@@ -201,6 +208,10 @@ export function FocusModeOverlay({ timerState }) {
               ? 'Time Block Finished'
               : isBreak
               ? 'Break Time · Recharge'
+              : isStopwatch && isPaused
+              ? 'Flow Paused'
+              : isStopwatch
+              ? 'Flow Mode · Open'
               : isPaused
               ? 'Session Paused'
               : cyclePreset !== 'off'
@@ -215,17 +226,34 @@ export function FocusModeOverlay({ timerState }) {
             {activeTask.category}
           </span>
 
-          {activeTask.scheduledStart && activeTask.scheduledEnd && (
-            <span className="hidden items-center gap-1 font-[family-name:var(--font-mono)] text-[11.5px] font-medium text-[#6E5361] sm:inline-flex">
-              <Clock className="h-3.5 w-3.5 text-[#9D7688]" />
+          {isStopwatch && activeSession.firstStartedAt ? (
+            <span
+              data-testid="flow-started-at"
+              className="inline-flex items-center gap-1 rounded-full border border-rose-200/80 bg-white/90 px-2.5 py-1 font-[family-name:var(--font-mono)] text-[11.5px] font-medium text-[#6E5361] shadow-2xs"
+            >
+              <Clock className="h-3.5 w-3.5 text-[#E11D48]" />
               <span className="tabular-nums">
-                {formatTimeRange(activeTask.scheduledStart, activeTask.scheduledEnd, use12Hour)}
+                Started at{' '}
+                {formatTimeDisplay(
+                  new Date(activeSession.firstStartedAt).toISOString(),
+                  use12Hour
+                )}
               </span>
             </span>
+          ) : (
+            activeTask.scheduledStart &&
+            activeTask.scheduledEnd && (
+              <span className="hidden items-center gap-1 font-[family-name:var(--font-mono)] text-[11.5px] font-medium text-[#6E5361] sm:inline-flex">
+                <Clock className="h-3.5 w-3.5 text-[#9D7688]" />
+                <span className="tabular-nums">
+                  {formatTimeRange(activeTask.scheduledStart, activeTask.scheduledEnd, use12Hour)}
+                </span>
+              </span>
+            )
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
           {/* Collapsible Scratchpad Toggle */}
           <motion.button
             type="button"
@@ -283,10 +311,10 @@ export function FocusModeOverlay({ timerState }) {
 
       {/* Centered Distraction-Free Focus Canvas */}
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center gap-6 px-4 py-7 sm:px-8"
+        initial={{ opacity: 0, scale: 0.985, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+        className="relative z-10 mx-auto flex w-full min-w-0 max-w-4xl flex-1 flex-col items-center justify-center gap-6 px-4 py-6 sm:px-8 sm:py-7"
       >
         {/* Time-Up Completion Alert Banner (FR-15 + Sec. 2.5 Fallback) */}
         {isTimeUp && (
@@ -375,35 +403,65 @@ export function FocusModeOverlay({ timerState }) {
                 stroke="#F5E1E8"
                 strokeWidth="7.5"
               />
-              <circle
-                cx="120"
-                cy="120"
-                r={RING_RADIUS}
-                fill="none"
-                stroke={
-                  isTimeUp
-                    ? '#10B981'
-                    : isBreak
-                    ? '#0D9488'
-                    : isPaused
-                    ? '#F59E0B'
-                    : '#E11D48'
-                }
-                strokeWidth="8.5"
-                strokeLinecap="round"
-                strokeDasharray={RING_CIRCUMFERENCE}
-                strokeDashoffset={strokeDashoffset}
-                style={{
-                  filter: isTimeUp
-                    ? 'drop-shadow(0 0 6px rgba(16, 185, 129, 0.36))'
-                    : isBreak
-                    ? 'drop-shadow(0 0 6px rgba(13, 148, 136, 0.34))'
-                    : isPaused
-                    ? 'drop-shadow(0 0 6px rgba(245, 158, 11, 0.3))'
-                    : 'drop-shadow(0 0 8px rgba(225, 29, 72, 0.36))',
-                }}
-                className="transition-[stroke-dashoffset,stroke] duration-300 ease-linear"
-              />
+              {isStopwatch ? (
+                <>
+                  <circle
+                    cx="120"
+                    cy="120"
+                    r={RING_RADIUS}
+                    fill="none"
+                    stroke={isPaused ? 'rgba(245, 158, 11, 0.22)' : 'rgba(225, 29, 72, 0.14)'}
+                    strokeWidth="8.5"
+                  />
+                  <g className={isRunning ? 'cadence-flow-orbit' : ''}>
+                    <circle
+                      cx="120"
+                      cy="120"
+                      r={RING_RADIUS}
+                      fill="none"
+                      stroke={isPaused ? '#F59E0B' : '#E11D48'}
+                      strokeWidth="8.5"
+                      strokeLinecap="round"
+                      strokeDasharray={`${RING_CIRCUMFERENCE * 0.28} ${RING_CIRCUMFERENCE * 0.72}`}
+                      style={{
+                        filter: isPaused
+                          ? 'drop-shadow(0 0 6px rgba(245, 158, 11, 0.34))'
+                          : 'drop-shadow(0 0 8px rgba(225, 29, 72, 0.42))',
+                      }}
+                    />
+                  </g>
+                </>
+              ) : (
+                <circle
+                  cx="120"
+                  cy="120"
+                  r={RING_RADIUS}
+                  fill="none"
+                  stroke={
+                    isTimeUp
+                      ? '#10B981'
+                      : isBreak
+                      ? '#0D9488'
+                      : isPaused
+                      ? '#F59E0B'
+                      : '#E11D48'
+                  }
+                  strokeWidth="8.5"
+                  strokeLinecap="round"
+                  strokeDasharray={RING_CIRCUMFERENCE}
+                  strokeDashoffset={strokeDashoffset}
+                  style={{
+                    filter: isTimeUp
+                      ? 'drop-shadow(0 0 6px rgba(16, 185, 129, 0.36))'
+                      : isBreak
+                      ? 'drop-shadow(0 0 6px rgba(13, 148, 136, 0.34))'
+                      : isPaused
+                      ? 'drop-shadow(0 0 6px rgba(245, 158, 11, 0.3))'
+                      : 'drop-shadow(0 0 8px rgba(225, 29, 72, 0.36))',
+                  }}
+                  className="transition-[stroke-dashoffset,stroke] duration-300 ease-linear"
+                />
+              )}
             </svg>
 
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -422,7 +480,11 @@ export function FocusModeOverlay({ timerState }) {
                 {isTimeUp ? '00:00' : formatted}
               </span>
               <span className="mt-1.5 font-[family-name:var(--font-mono)] text-[11.5px] font-medium text-[#6E5361] tabular-nums">
-                {isBreak
+                {isStopwatch
+                  ? activeTask.actualTimeSpentSeconds > 0
+                    ? `Open Flow · Prior ${formatActualSeconds(activeTask.actualTimeSpentSeconds)}`
+                    : 'Open Flow · Counting up'
+                  : isBreak
                   ? `Break · ${remainingBudgetMins}m focus left`
                   : `${formatDuration(activeTask.durationMinutes)} block · ${formatActualSeconds(
                       activeTask.actualTimeSpentSeconds
@@ -431,15 +493,15 @@ export function FocusModeOverlay({ timerState }) {
             </div>
           </div>
 
-          {/* Primary Controls: Pause/Resume, Extend, Complete */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+          {/* Primary Controls: Pause/Resume, Extend/Stop, Complete */}
+          <div className="mt-6 flex w-full max-w-full flex-wrap items-center justify-center gap-2.5">
             {isRunning && (
               <motion.button
                 type="button"
                 whileTap={{ scale: 0.96 }}
                 whileHover={{ y: -1 }}
                 onClick={pauseFocus}
-                className="cadence-surface inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-semibold text-[#2A1822] transition hover:bg-white hover:shadow-[var(--cadence-shadow-md)]"
+                className="cadence-surface inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-semibold text-[#2A1822] transition hover:bg-white hover:shadow-[var(--cadence-shadow-md)] sm:px-5 sm:py-2.5 sm:text-sm"
               >
                 <Pause className="h-4 w-4" />
                 <span>Pause</span>
@@ -452,80 +514,131 @@ export function FocusModeOverlay({ timerState }) {
                 whileTap={{ scale: 0.96 }}
                 whileHover={{ y: -1 }}
                 onClick={resumeFocus}
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#E11D48] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_6px_18px_-2px_rgba(225,29,72,0.42),inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:bg-[#BE185D]"
+                className="inline-flex items-center gap-2 rounded-2xl bg-[#E11D48] px-5 py-2 text-xs font-semibold text-white shadow-[0_6px_18px_-2px_rgba(225,29,72,0.42),inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:bg-[#BE185D] sm:px-6 sm:py-2.5 sm:text-sm"
               >
                 <Play className="h-4 w-4 fill-current" />
                 <span>Resume</span>
               </motion.button>
             )}
 
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              whileHover={{ y: -1 }}
-              onClick={() => extendActiveTimer(5)}
-              className="cadence-surface rounded-2xl px-4 py-2.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[#2A1822] transition hover:border-rose-300 hover:text-[#E11D48] sm:text-sm"
-            >
-              +5m
-            </motion.button>
+            {!isStopwatch && (
+              <>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  whileHover={{ y: -1 }}
+                  onClick={() => extendActiveTimer(5)}
+                  className="cadence-surface rounded-2xl px-4 py-2.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[#2A1822] transition hover:border-rose-300 hover:text-[#E11D48] sm:text-sm"
+                >
+                  +5m
+                </motion.button>
 
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              whileHover={{ y: -1 }}
-              onClick={() => extendActiveTimer(15)}
-              className="cadence-surface rounded-2xl px-4 py-2.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[#2A1822] transition hover:border-rose-300 hover:text-[#E11D48] sm:text-sm"
-            >
-              +15m
-            </motion.button>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  whileHover={{ y: -1 }}
+                  onClick={() => extendActiveTimer(15)}
+                  className="cadence-surface rounded-2xl px-4 py-2.5 font-[family-name:var(--font-mono)] text-xs font-semibold text-[#2A1822] transition hover:border-rose-300 hover:text-[#E11D48] sm:text-sm"
+                >
+                  +15m
+                </motion.button>
+              </>
+            )}
 
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              whileHover={{ y: -1 }}
-              onClick={completeFocusTask}
-              className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_4px_14px_-2px_rgba(16,185,129,0.38),inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:bg-emerald-700"
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              <span>{isTimeUp ? 'Mark Task Done' : 'Complete Early'}</span>
-            </motion.button>
+            {isStopwatch ? (
+              <>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  whileHover={{ y: -1 }}
+                  onClick={stopFocusSession}
+                  className="cadence-surface inline-flex items-center gap-2 rounded-2xl px-3.5 py-2 text-xs font-semibold text-[#2A1822] transition hover:border-rose-300 hover:bg-white sm:px-4 sm:py-2.5 sm:text-sm"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current text-[#E11D48]" />
+                  <span>Stop & Save Progress</span>
+                </motion.button>
+
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  whileHover={{ y: -1 }}
+                  onClick={() =>
+                    completeFocusTask({
+                      logActualWindow:
+                        !activeTask.scheduledStart && !activeTask.scheduledEnd
+                          ? logActualWindow
+                          : false,
+                    })
+                  }
+                  className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_14px_-2px_rgba(16,185,129,0.38),inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:bg-emerald-700 sm:px-5 sm:py-2.5 sm:text-sm"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Finish & Log</span>
+                </motion.button>
+              </>
+            ) : (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.96 }}
+                whileHover={{ y: -1 }}
+                onClick={completeFocusTask}
+                className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-[0_4px_14px_-2px_rgba(16,185,129,0.38),inset_0_1px_0_rgba(255,255,255,0.2)] transition hover:bg-emerald-700"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>{isTimeUp ? 'Mark Task Done' : 'Complete Early'}</span>
+              </motion.button>
+            )}
           </div>
 
+          {isStopwatch && !activeTask.scheduledStart && !activeTask.scheduledEnd && (
+            <label className="mt-3 inline-flex max-w-full cursor-pointer items-center gap-2 rounded-2xl border border-rose-900/[0.08] bg-white/80 px-3.5 py-1.5 text-xs font-medium text-[#6E5361] shadow-2xs backdrop-blur-md transition hover:border-rose-300 sm:rounded-full">
+              <input
+                type="checkbox"
+                checked={logActualWindow}
+                onChange={(e) => setLogActualWindow(e.target.checked)}
+                className="h-3.5 w-3.5 shrink-0 rounded accent-[#E11D48]"
+              />
+              <span>Log actual clock window onto Hourly Timeline on Finish</span>
+            </label>
+          )}
+
           {/* Tactile Frosted Soundscape Dock & Spring Cycle Switcher */}
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            {/* Recessed Spring Cycle Switcher */}
-            <div className="inline-flex items-center gap-0.5 rounded-full border border-rose-900/[0.08] bg-[#FFF2F6] p-1 shadow-[inset_0_1px_1px_rgba(42,24,34,0.03)]">
-              <span className="flex items-center gap-1 pl-2.5 pr-1.5 text-[11px] font-medium text-[#6E5361]">
-                <Repeat className="h-3 w-3 text-[#E11D48]" />
-                Cycles:
-              </span>
-              {Object.values(CYCLE_PRESETS).map((preset) => {
-                const active = cyclePreset === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => setFocusCyclePreset(preset.id)}
-                    title={preset.label}
-                    className={`relative rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                      active ? 'text-[#2A1822]' : 'text-[#6E5361] hover:text-[#2A1822]'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="focusCyclePill"
-                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                        className="cadence-surface absolute inset-0 rounded-full"
-                      />
-                    )}
-                    <span className="relative z-10">{preset.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="mt-5 flex w-full max-w-full flex-wrap items-center justify-center gap-3">
+            {/* Recessed Spring Cycle Switcher (Countdown mode only) */}
+            {!isStopwatch && (
+              <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-2xl border border-rose-900/[0.08] bg-[#FFF2F6] p-1 shadow-[inset_0_1px_1px_rgba(42,24,34,0.03)] sm:rounded-full">
+                <span className="flex items-center gap-1 pl-2.5 pr-1.5 text-[11px] font-medium text-[#6E5361]">
+                  <Repeat className="h-3 w-3 text-[#E11D48]" />
+                  Cycles:
+                </span>
+                {Object.values(CYCLE_PRESETS).map((preset) => {
+                  const active = cyclePreset === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setFocusCyclePreset(preset.id)}
+                      title={preset.label}
+                      className={`relative rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                        active ? 'text-[#2A1822]' : 'text-[#6E5361] hover:text-[#2A1822]'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="focusCyclePill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                          className="cadence-surface absolute inset-0 rounded-full"
+                        />
+                      )}
+                      <span className="relative z-10">{preset.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Frosted Glass Soundscape Dock + Animated Equalizer */}
-            <div className="cadence-surface inline-flex flex-wrap items-center gap-1 rounded-full bg-white/85 p-1 backdrop-blur-xl">
+            <div className="cadence-surface inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl bg-white/85 p-1 backdrop-blur-xl sm:rounded-full">
               <span className="flex items-center gap-1 pl-2.5 pr-1 text-[11px] font-medium text-[#6E5361]">
                 <Headphones className="h-3 w-3 text-[#E11D48]" />
                 Audio:
@@ -779,7 +892,7 @@ export function FocusModeOverlay({ timerState }) {
               value={quickSubtask}
               onChange={(e) => setQuickSubtask(e.target.value)}
               placeholder="Add another step while focusing..."
-              className="flex-1 bg-transparent text-xs text-[#2A1822] placeholder:text-[#9D7688] focus:outline-none sm:text-sm"
+              className="min-w-0 flex-1 bg-transparent text-xs text-[#2A1822] placeholder:text-[#9D7688] focus:outline-none sm:text-sm"
             />
             {quickSubtask.trim() && (
               <motion.button

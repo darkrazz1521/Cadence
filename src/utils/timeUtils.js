@@ -166,6 +166,34 @@ export function formatCountdown(remainingMs) {
 }
 
 /**
+ * Formats elapsed stopwatch milliseconds into tabular count-up strings (MM:SS or HH:MM:SS).
+ * Uses Math.floor so 00:00 increments to 00:01 after the first full second.
+ */
+export function formatElapsedTime(elapsedMs) {
+  const safeMs = Math.max(0, Number(elapsedMs) || 0);
+  const totalSeconds = Math.floor(safeMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+
+  if (hours > 0) {
+    const hh = String(hours).padStart(2, '0');
+    return {
+      totalSeconds,
+      formatted: `${hh}:${mm}:${ss}`,
+    };
+  }
+
+  return {
+    totalSeconds,
+    formatted: `${mm}:${ss}`,
+  };
+}
+
+/**
  * Validates startHHMM and endHHMM strings (FR-08).
  */
 export function validateTimeWindow(startHHMM, endHHMM) {

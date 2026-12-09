@@ -30,6 +30,16 @@ function safeSetItem(key, value) {
 
 export function normalizeTask(task) {
   const isInbox = Boolean(task.isInbox);
+  const timerMode = task.timerMode === 'stopwatch' ? 'stopwatch' : 'countdown';
+  const rawDuration = Number(task.durationMinutes);
+  const durationMinutes =
+    timerMode === 'stopwatch'
+      ? Number.isFinite(rawDuration) && rawDuration >= 0
+        ? Math.min(1440, Math.round(rawDuration))
+        : 0
+      : Number.isFinite(rawDuration) && rawDuration >= 1
+      ? Math.min(1440, Math.round(rawDuration))
+      : 30;
   const dateKey = isInbox
     ? null
     : task.dateKey ||
@@ -43,10 +53,11 @@ export function normalizeTask(task) {
     category: task.category || 'Deep Work',
     priority: task.priority || 'p2',
     energy: task.energy || 'deep',
+    timerMode,
     status: task.status || 'pending',
     scheduledStart: isInbox ? null : task.scheduledStart || null,
     scheduledEnd: isInbox ? null : task.scheduledEnd || null,
-    durationMinutes: Number(task.durationMinutes) || 30,
+    durationMinutes,
     actualTimeSpentSeconds: Number(task.actualTimeSpentSeconds) || 0,
     isInbox,
     dateKey,

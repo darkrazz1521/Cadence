@@ -64,6 +64,11 @@ const taskSchema = new mongoose.Schema(
       enum: ['pending', 'in_progress', 'completed'],
       default: 'pending',
     },
+    timerMode: {
+      type: String,
+      enum: ['countdown', 'stopwatch'],
+      default: 'countdown',
+    },
     scheduledStart: {
       type: Date,
       default: null,
@@ -75,9 +80,18 @@ const taskSchema = new mongoose.Schema(
     durationMinutes: {
       type: Number,
       required: true,
-      min: [1, 'Duration must be at least 1 minute'],
+      min: [0, 'Duration cannot be negative'],
       max: [1440, 'Duration cannot exceed 1440 minutes'],
       default: 30,
+      validate: {
+        validator(val) {
+          if (this.timerMode === 'stopwatch') {
+            return Number.isFinite(val) && val >= 0 && val <= 1440;
+          }
+          return Number.isFinite(val) && val >= 1 && val <= 1440;
+        },
+        message: 'Countdown tasks must have durationMinutes between 1 and 1440',
+      },
     },
     actualTimeSpentSeconds: {
       type: Number,
@@ -147,6 +161,7 @@ const taskSchema = new mongoose.Schema(
           ? new Date(ret.scheduledEnd).toISOString()
           : null;
         ret.isInbox = Boolean(ret.isInbox);
+        ret.timerMode = ret.timerMode === 'stopwatch' ? 'stopwatch' : 'countdown';
         ret.priority = ret.priority || 'p2';
         ret.energy = ret.energy || 'deep';
         ret.recurrence = ret.recurrence || 'none';

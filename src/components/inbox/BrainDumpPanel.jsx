@@ -157,7 +157,9 @@ function InboxCaptureAndList({ variant = 'drawer', onCloseDrawer }) {
                         </span>
                         <span className="inline-flex items-center gap-1 text-[#6E5361] tabular-nums">
                           <Clock className="h-3 w-3 text-[#9D7688]" />
-                          {formatDuration(item.durationMinutes)}
+                          {item.timerMode === 'stopwatch'
+                            ? 'Flow / Open'
+                            : formatDuration(item.durationMinutes)}
                         </span>
                       </div>
                     </div>

@@ -58,6 +58,7 @@ export function TaskRow({ task, overlaps = [], onEdit, index = 0 }) {
   const isPausedHere = isThisTaskFocused && activeSession?.status === 'paused';
 
   const hasTimeWindow = Boolean(task.scheduledStart && task.scheduledEnd);
+  const isStopwatch = task.timerMode === 'stopwatch';
 
   const handleToggleComplete = () => {
     if (!isCompleted) {
@@ -193,8 +194,22 @@ export function TaskRow({ task, overlaps = [], onEdit, index = 0 }) {
             {/* Time-Block, Duration, Actual Time & Overlap Badges */}
             <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-[#6E5361]">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF2F6] px-2.5 py-1 font-medium text-[#2A1822]">
-                <Clock className="h-3.5 w-3.5 text-[#E11D48]" />
-                {hasTimeWindow ? (
+                {isStopwatch ? (
+                  <Timer className="h-3.5 w-3.5 text-[#E11D48]" />
+                ) : (
+                  <Clock className="h-3.5 w-3.5 text-[#E11D48]" />
+                )}
+                {isStopwatch && hasTimeWindow ? (
+                  <>
+                    <span className="tabular-nums">
+                      {formatTimeRange(task.scheduledStart, task.scheduledEnd, use12Hour)}
+                    </span>
+                    <span className="text-rose-300">·</span>
+                    <span className="font-semibold text-[#E11D48]">Flow</span>
+                  </>
+                ) : isStopwatch ? (
+                  <span className="font-semibold text-[#E11D48]">Flow / Open</span>
+                ) : hasTimeWindow ? (
                   <>
                     <span className="tabular-nums">
                       {formatTimeRange(task.scheduledStart, task.scheduledEnd, use12Hour)}
@@ -271,21 +286,23 @@ export function TaskRow({ task, overlaps = [], onEdit, index = 0 }) {
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#2A1822] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_2px_6px_rgba(42,24,34,0.18)] transition hover:bg-[#E11D48]"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>Start</span>
+              <span>{isStopwatch ? 'Start Flow' : 'Start'}</span>
             </motion.button>
           )}
 
           {/* Secondary Action Group (cleanly softened at rest on desktop) */}
           <div className="flex items-center gap-1 transition-opacity duration-150 sm:opacity-75 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-            {/* Quick +15m extend (FR-09) */}
-            <button
-              type="button"
-              onClick={() => extendTaskTime(task.id, 15)}
-              title="Extend block by 15 minutes"
-              className="rounded-xl border border-rose-900/[0.09] bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-[11px] font-semibold text-[#6E5361] shadow-2xs transition hover:border-rose-300 hover:bg-[#FFF2F6] hover:text-[#2A1822]"
-            >
-              +15m
-            </button>
+            {/* Quick +15m extend (countdown tasks only) */}
+            {!isStopwatch && (
+              <button
+                type="button"
+                onClick={() => extendTaskTime(task.id, 15)}
+                title="Extend block by 15 minutes"
+                className="rounded-xl border border-rose-900/[0.09] bg-white px-2.5 py-1.5 font-[family-name:var(--font-mono)] text-[11px] font-semibold text-[#6E5361] shadow-2xs transition hover:border-rose-300 hover:bg-[#FFF2F6] hover:text-[#2A1822]"
+              >
+                +15m
+              </button>
+            )}
 
             <button
               type="button"
